@@ -1,0 +1,145 @@
+{
+  "_comment": "成就定义（28 个，含 4 个隐藏）。引擎只读这个文件，改成就内容不用动 Java；条件 type/target 的判定规则见 ACHIEVEMENT-CONTRACT.md。",
+  "achievements": [
+    {
+      "id": "first_play", "name": "初次翻书", "desc": "完成第一局反诈剧本，迈出第一步。",
+      "group": "入门", "icon": "book", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "plays_total", "target": 1 }
+    },
+    {
+      "id": "plays_6", "name": "入门六局", "desc": "累计完成 6 局，开始熟悉骗子的套路。",
+      "group": "入门", "icon": "books", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "plays_total", "target": 6 }
+    },
+    {
+      "id": "plays_12", "name": "书虫", "desc": "累计完成 12 局，你已经是个反诈书虫了。",
+      "group": "入门", "icon": "shelf", "rarity": "silver", "hidden": false,
+      "condition": { "type": "plays_total", "target": 12 }
+    },
+    {
+      "id": "all_categories", "name": "六类通读", "desc": "六类骗局各完成至少一本剧本。",
+      "group": "进度", "icon": "six", "rarity": "silver", "hidden": false,
+      "condition": { "type": "categories_all", "target": 6 }
+    },
+    {
+      "id": "all_scripts", "name": "通关书库", "desc": "18 本内置剧本全部通关（任意结局）。",
+      "group": "进度", "icon": "shelf", "rarity": "gold", "hidden": false,
+      "condition": { "type": "builtin_scripts_all", "target": 18 }
+    },
+    {
+      "id": "first_zero_loss", "name": "火眼金睛", "desc": "单局 0 损失通关，一分钱都没被骗走。",
+      "group": "安全", "icon": "eye", "rarity": "silver", "hidden": false,
+      "condition": { "type": "run_zero_loss", "target": 1 }
+    },
+    {
+      "id": "clean_run", "name": "全身而退", "desc": "单局 0 损失且 0 次高风险选择，教科书式应对。",
+      "group": "安全", "icon": "shield", "rarity": "gold", "hidden": false,
+      "condition": { "type": "run_zero_loss_zero_high", "target": 1 }
+    },
+    {
+      "id": "zero_loss_3", "name": "三连零损", "desc": "连续 3 局 0 损失通关。",
+      "group": "安全", "icon": "flame", "rarity": "silver", "hidden": false,
+      "condition": { "type": "zero_loss_streak", "target": 3 }
+    },
+    {
+      "id": "low_risk_50", "name": "止损达人", "desc": "累计做出 50 次「及时止损」的选择。",
+      "group": "安全", "icon": "hand", "rarity": "silver", "hidden": false,
+      "condition": { "type": "low_risk_total", "target": 50 }
+    },
+    {
+      "id": "script_3_times", "name": "又是我", "desc": "同一本剧本完成 3 次。",
+      "group": "收集", "icon": "repeat", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "script_runs", "target": 3 }
+    },
+    {
+      "id": "endings_3", "name": "结局收藏家", "desc": "同一本剧本收集到 3 个不同结局。",
+      "group": "收集", "icon": "cards", "rarity": "silver", "hidden": false,
+      "condition": { "type": "script_endings", "target": 3 }
+    },
+    {
+      "id": "all_endings", "name": "全结局收藏", "desc": "集齐同一本剧本的全部结局。",
+      "group": "收集", "icon": "crown", "rarity": "gold", "hidden": false,
+      "condition": { "type": "script_all_endings", "target": 1 }
+    },
+    {
+      "id": "sources_5", "name": "追根溯源", "desc": "在来源页查看/复制 5 条真实案例来源。",
+      "group": "溯源", "icon": "magnifier", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "sources_touch", "target": 5 }
+    },
+    {
+      "id": "sources_20", "name": "案例精读", "desc": "累计查看/复制 20 条来源，证据链拉满。",
+      "group": "溯源", "icon": "book_mag", "rarity": "silver", "hidden": false,
+      "condition": { "type": "sources_touch", "target": 20 }
+    },
+    {
+      "id": "studio_1", "name": "小小编剧", "desc": "在剧本工坊保存第一本自己写的剧本。",
+      "group": "创作", "icon": "quill", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "studio_saved", "target": 1 }
+    },
+    {
+      "id": "share_1", "name": "分享有礼", "desc": "生成一次复盘分享海报。",
+      "group": "创作", "icon": "share", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "share_poster", "target": 1 }
+    },
+    {
+      "id": "studio_3", "name": "工坊达人", "desc": "保存 3 本自己写的剧本。",
+      "group": "创作", "icon": "workshop", "rarity": "silver", "hidden": false,
+      "condition": { "type": "studio_saved", "target": 3 }
+    },
+    {
+      "id": "transfer_1", "name": "搬运工", "desc": "导入或导出一次剧本文件。",
+      "group": "创作", "icon": "box", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "transfer_count", "target": 1 }
+    },
+    {
+      "id": "first_night", "name": "护眼模式", "desc": "第一次切换到深色模式。",
+      "group": "工具", "icon": "moon", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "theme_switch", "target": 1 }
+    },
+    {
+      "id": "huge_font_run", "name": "大字阅读", "desc": "把字号调到「超大」并完成一局。",
+      "group": "工具", "icon": "font", "rarity": "silver", "hidden": false,
+      "condition": { "type": "run_huge_font", "target": 1 }
+    },
+    {
+      "id": "guide_done", "name": "新手毕业", "desc": "完成新手引导。",
+      "group": "工具", "icon": "flag", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "guide_done", "target": 1 }
+    },
+    {
+      "id": "settings_explore", "name": "设置探索者", "desc": "字体样式、字号、主题三个设置各改过至少一次。",
+      "group": "工具", "icon": "gear", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "settings_explore", "target": 1 }
+    },
+    {
+      "id": "daily_3", "name": "每日反诈", "desc": "连续 3 天各完成至少一局。",
+      "group": "习惯", "icon": "calendar", "rarity": "silver", "hidden": false,
+      "condition": { "type": "daily_streak", "target": 3 }
+    },
+    {
+      "id": "weekend_1", "name": "周末也不忘", "desc": "在周末完成一局。",
+      "group": "习惯", "icon": "weekend", "rarity": "bronze", "hidden": false,
+      "condition": { "type": "weekend_run", "target": 1 }
+    },
+    {
+      "id": "headstrong", "name": "头铁", "desc": "单局选 5 次以上高风险选项，居然还走到了结局。",
+      "group": "隐藏", "icon": "horn", "rarity": "silver", "hidden": true,
+      "condition": { "type": "run_high_risk", "target": 5 }
+    },
+    {
+      "id": "reverse_textbook", "name": "反向教材", "desc": "单局损失达到真实案件参考损失的 100% 以上（反向教材）。",
+      "group": "隐藏", "icon": "skull", "rarity": "silver", "hidden": true,
+      "condition": { "type": "run_loss_ratio", "target": 1 }
+    },
+    {
+      "id": "same_script_5", "name": "老熟人", "desc": "同一本剧本完成 5 次。",
+      "group": "隐藏", "icon": "mask", "rarity": "bronze", "hidden": true,
+      "condition": { "type": "script_runs", "target": 5 }
+    },
+    {
+      "id": "zero_loss_5", "name": "零损五连", "desc": "连续 5 局 0 损失通关。",
+      "group": "隐藏", "icon": "chain", "rarity": "gold", "hidden": true,
+      "condition": { "type": "zero_loss_streak", "target": 5 }
+    }
+  ]
+}

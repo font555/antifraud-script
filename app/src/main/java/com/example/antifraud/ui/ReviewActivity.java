@@ -14,10 +14,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
 import com.example.antifraud.engine.AppLog;
 import com.example.antifraud.engine.SettingsStore;
 import com.example.antifraud.engine.PathRecorder;
+import com.example.antifraud.engine.RunHistoryStore;
 import com.example.antifraud.engine.ScriptRepository;
+import com.example.antifraud.engine.ScriptStore;
 import com.example.antifraud.model.Script;
 
 import java.io.File;
@@ -82,6 +85,30 @@ public class ReviewActivity extends BaseActivity {
         int total = rec.totalCost();                      // 累计损失
         AppLog.i("REVIEW", "进入复盘 剧本 " + scriptId + " 损失 ￥" + total
                 + " 步数 " + steps.size() + " 高风险 " + rec.highRiskCount() + " 次");
+
+        // 0) 成就结算：只在页面"首次创建"时执行一次。
+        //    为什么必须判 savedInstanceState：屏幕旋转、切主题都会重建 Activity 并再走一遍
+        //    onCreate，如果不判就会把同一局重复记成两局（累计局数、连续零损、结局收集都会虚高）。
+        if (savedInstanceState == null) {
+            final List<String> unlockIds = settleAchievements(scriptId, script, endingTitle);
+            // 1) 分析报告数据层：把这一局记进本地历史（与成就结算同一个守卫，旋转/重建不会重复记）。
+            //    必须在 AchievementEngine.onRunFinished 之后（settleAchievements 内部已结算）再记，
+            //    此时 PathRecorder 的 steps 完整，开局窗口高/中风险步数、处置类选择都按契约算好入库。
+            RunHistoryStore.recordRun(this, scriptId, script, rec,
+                    getIntent().getStringExtra("ending_node_id"));
+            if (!unlockIds.isEmpty()) {
+                // post 到下一帧再弹：此时复盘页已 setContentView 并完成首次布局，
+                // 解锁面板挂到内容层上尺寸才准，也能盖住整页（弹窗由 UI 的 Presenter 播放）
+                root.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing() && !isDestroyed()) {
+                            AchievementUnlockPresenter.show(ReviewActivity.this, unlockIds);
+                        }
+                    }
+                });
+            }
+        }
 
         // 0) 顶部返回栏
         LinearLayout topBar = new LinearLayout(this);
@@ -232,6 +259,43 @@ public class ReviewActivity extends BaseActivity {
     }
 
     /**
+     * 成就结算：把这一局整理成 {@link AchievementEngine.RunResult} 交给引擎，
+     * 再取回本轮新解锁的成就 id（供解锁弹窗播放）。
+     *
+     * <p>数据来源都是现成的：剧本 id / 结局来自 Intent 与 Script，
+     * 损失和风险次数来自 {@link PathRecorder}。
+     * 「是否内置剧本」用 {@link ScriptStore#isUserScript} 判断——用户目录里有同名文件就算用户剧本，
+     * 只有内置剧本才计入「通关书库」「全结局收藏」两个成就。</p>
+     *
+     * <p>结算内部会更新累计统计并做条件判定，然后 drain 出待弹窗队列。
+     * 这个方法只允许在 {@code savedInstanceState == null} 时调用一次。</p>
+     *
+     * @param scriptId    本局剧本 id（来自 Intent，可能为 null）
+     * @param script      按 id 重新加载的剧本（可能为 null）
+     * @param endingTitle 结局标题（来自 Intent，可能为 null）
+     * @return 本轮新解锁的成就 id 列表（没有新解锁时为空列表，不会为 null）
+     */
+    private List<String> settleAchievements(String scriptId, Script script, String endingTitle) {
+        AchievementEngine.RunResult r = new AchievementEngine.RunResult();
+        r.scriptId = scriptId == null ? "" : scriptId;
+        r.categoryId = script == null ? "" : script.category;
+        r.endingTitle = endingTitle == null ? "" : endingTitle;
+        String nodeId = getIntent().getStringExtra("ending_node_id");
+        r.endingNodeId = nodeId == null ? "" : nodeId;   // 没走到结局时为空串，不收集结局
+        r.referenceLoss = script == null ? 0 : script.referenceLoss;
+        PathRecorder rec = PathRecorder.get();
+        r.cost = rec.totalCost();
+        r.steps = rec.getSteps().size();
+        r.highRisk = rec.highRiskCount();
+        r.lowRisk = rec.lowRiskCount();
+        // 用户剧本也算一次"完成"（累计局数/结局照记），但不计入内置剧本相关成就
+        r.builtin = !r.scriptId.isEmpty() && script != null
+                && !ScriptStore.isUserScript(this, r.scriptId);
+        AchievementEngine.onRunFinished(this, r);
+        return AchievementEngine.drainPendingUnlocks(this);
+    }
+
+    /**
      * 造"时间轴里的一步"卡片：第几步 · 幕名 → 你选了哪句 → 风险标签/损失 → 讲解。
      *
      * <p>低风险的步骤默认把讲解折叠起来，点卡片才展开——因为低风险步骤通常是对的，
@@ -309,7 +373,7 @@ public class ReviewActivity extends BaseActivity {
         btn.setPadding(p, p, p, p);
         btn.setClickable(true);
         if (primary) {
-            btn.setTextColor(getColor(R.color.white));       // 主按钮：白字
+            btn.setTextColor(getColor(R.color.on_brand));       // 主按钮：白字
             btn.setBackgroundResource(R.drawable.px_button); // + 主题色实心
         } else {
             btn.setTextColor(getColor(R.color.ink));         // 次按钮：深色字
@@ -343,6 +407,9 @@ public class ReviewActivity extends BaseActivity {
             Toast.makeText(this, "海报生成失败，请稍后再试", Toast.LENGTH_SHORT).show();
             return;
         }
+        // 成就埋点：海报生成成功、分享面板即将调起，记一次「分享有礼」。
+        // 失败（file == null）在上面就 return 了，不会把失败也记成一次分享。
+        AchievementEngine.countSharePoster(this);
         Uri uri = Uri.parse("content://com.example.antifraud.poster/poster.png");
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("image/png");

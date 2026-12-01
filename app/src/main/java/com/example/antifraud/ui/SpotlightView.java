@@ -8,6 +8,8 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.view.View;
 
+import com.example.antifraud.R;
+
 /**
  * 聚光灯遮罩：整屏压暗，中间"挖"一个圆角矩形的高亮洞。
  * 纯 Canvas 绘制，不用任何图片资源。
@@ -48,19 +50,24 @@ public class SpotlightView extends View {
     private float radius;
 
     /** 暗幕颜色：80% 黑。留 20% 透出来，用户还能隐约看到背后的界面 */
-    private static final int DIM_COLOR = 0xCC000000;
+    private final int dimColor;
+    /** 洞口的描边颜色 */
+    private final int ringColor;
 
     /** 代码里 new 出来的构造器（GuideOverlay 用它） */
     public SpotlightView(Context c) {
         super(c);
-        dim.setColor(DIM_COLOR);
+        // 两种主题都用同一套「半透明黑 + 奶白描边」：暗幕本来就是压暗用的，深色下依然成立
+        dimColor = c.getColor(R.color.spotlight_dim);
+        ringColor = c.getColor(R.color.spotlight_ring);
+        dim.setColor(dimColor);
         // 关键：把画笔合成模式设成 CLEAR —— 用它画过的地方会被「擦成全透明」
         clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
         // 洞口描边：不填充（STROKE），线宽 2dp（最小的 2px 兜底，避免 1px 屏上看不见）
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(Math.max(2f, c.getResources().getDisplayMetrics().density * 2));
         // 描边颜色用奶白色，跟 App 的纸色同一体系，在暗幕上足够亮
-        ring.setColor(0xFFFFF6DC);
+        ring.setColor(ringColor);
         // 圆角半径 10dp：和界面里按钮/卡片的圆角保持同一档
         radius = c.getResources().getDisplayMetrics().density * 10;
     }

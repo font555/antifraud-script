@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    千禧 millennium 次级面板：mil-lo 暗面 + 2dp 黑边 + 顶部 2dp 高光（比主面板更"凹"一档）。
+    浅色模式继续用原 px_panel_soft。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mil_lo"/>
+            <stroke android:width="2dp" android:color="@color/mil_line"/>
+        </shape>
+    </item>
+    <item android:height="2dp" android:gravity="top" android:left="4dp" android:right="4dp" android:top="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+    <item android:width="2dp" android:gravity="left" android:left="4dp" android:top="6dp" android:bottom="6dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+</layer-list>

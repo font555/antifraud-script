@@ -40,6 +40,17 @@ public interface TabHost {
     /** 打开设置 */
     void openSettings();
 
+    /**
+     * 切换浅色 / 深色主题（供页面上的太阳/月亮按钮调用）。
+     *
+     * <p>只做一件事：算出「当前外观的反面」，写入 SettingsStore，然后让 MainActivity
+     * 重建一次三主界面。不进入"跟随系统"模式——用户明确点了按钮，就给他一个固定选择。</p>
+     *
+     * @param centerX 按钮中心 x（窗口坐标）：圆形扩散过渡以它为圆心
+     * @param centerY 按钮中心 y（窗口坐标）
+     */
+    void toggleTheme(float centerX, float centerY);
+
     /** 全部真实案例来源 */
     void openAllSources();
 

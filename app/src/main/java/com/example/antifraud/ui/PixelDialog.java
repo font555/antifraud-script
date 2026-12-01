@@ -329,7 +329,7 @@ public final class PixelDialog {
         // 背景：主操作用实底（px_button），次操作用描边（px_option）
         btn.setBackgroundResource(primary ? R.drawable.px_button : R.drawable.px_option);
         // 文字色：实底按钮用白字，描边按钮用墨色字
-        btn.setTextColor(activity.getColor(primary ? R.color.white : R.color.ink));
+        btn.setTextColor(activity.getColor(primary ? R.color.on_brand : R.color.ink));
         // 内边距：左右 14dp、上下 9dp，都随字号放大（有上限）
         int p = SettingsStore.scaleBox(activity, Ui.dp(activity, 9));
         btn.setPadding(SettingsStore.scaleBox(activity, Ui.dp(activity, 14)), p,

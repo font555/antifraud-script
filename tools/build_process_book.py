@@ -9,6 +9,8 @@
     —— 任何还没有实测的数据一律写【待实测】，不用估算值代替。
 """
 import os  # 标准库：os 拼路径、subprocess 调 git、datetime 留作日期工具
+import re  # 去掉 commit 说明的 feat:/fix(ui): 前缀
+import sys  # 把 tools/ 加进 import 路径，复用 gen_stats 的数据口径
 import subprocess  # python-docx：第三方依赖，需要 pip install python-docx
 from datetime import datetime  # 分节符（本册暂未使用，保留给以后分栏/换页用）
   # 表格对齐方式
@@ -19,7 +21,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-ROOT = r"C:\Users\Lecoo\Desktop\antifraud-script"  # 项目根目录
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根目录（本文件在 tools/ 下）
+sys.path.insert(0, os.path.join(ROOT, "tools"))  # 让下面的 import gen_stats 能生效
+import gen_stats  # noqa: E402  数据口径唯一事实源：剧本/节点/来源/代码规模的数字都从这里算
 LOGS = os.path.join(ROOT, "logs")  # 截图主目录
 ART = os.path.join(ROOT, "artifacts")  # 备份素材目录（logs 里找不到图时来这儿找）
 OUT_MD = os.path.join(ROOT, "docs", "过程记录册.md")  # 输出的 Markdown
@@ -30,19 +34,34 @@ BRAND = RGBColor(0xB5, 0x35, 0x18)  # 品牌色（砖红），用于标题与强
 GREY = RGBColor(0x6B, 0x52, 0x33)  # 次要文字（灰棕），用于说明与页脚
 
 # ---------------------------------------------------------------- 静态素材
-# 下面这几张表是「人工整理 + 逐条核对」出来的过程材料，改的时候要同步改
-# docs/ 里的对应文档，别让册子和文档说法不一致。
-#   RELEASES : 版本发布记录（版本号、发布时间、包体积、本版改了什么）
-#   BUGS     : 缺陷发现与修复记录（现象 → 原因 → 修复 → 验证）
-#   TIMELINE : 开发时间线（按真实提交时间排列，每条都对应仓库里的一次提交）
-RELEASES = [
-    ("v2.0", "2026-11-22 20:49", "2.54 MB", "剧本工坊 + 复盘分享海报 + 桌面小组件；书架合并用户剧本"),
-    ("v2.1", "2026-11-22 21:14", "2.54 MB", "首次进入的聚光灯新手引导（4 步高亮 / 跳过 / 只弹一次）"),
-    ("v2.2", "2026-11-22 21:17", "2.54 MB", "字号新增「超大」（1.55×），选项改为横向滑动"),
-    ("v2.3", "2026-11-22 22:10", "2.55 MB", "修复 10 项缺陷（含引导卡死）；新增隐藏运行日志"),
+# 下面两张表是「人工整理 + 逐条核对」出来的过程材料，改的时候要同步改 docs/ 里的文档。
+#   BUGS : 缺陷发现与修复记录（现象 → 原因 → 修复 → 验证）
+#
+# 其余数据不再手抄，全部由仓库算出来（见文件后面 build_timeline / build_releases / build_stats）：
+#   TIMELINE : 开发时间线（取每个版本的关键提交，文案直接用 commit 说明）
+#   RELEASES : 版本发布记录（git 标签 + RELEASE_ASSETS 里的真实附件体积）
+#   STATS    : 作品关键指标（调用 tools/gen_stats.py，和 README/答辩稿同一口径）
+
+# RELEASE_ASSETS：每个 GitHub Release 的 APK 实际体积（MB），来自仓库 Releases 页，
+# 2026-11-28 核对；发新版本后把新版本补进来，没登记的标签体积显示「—」。
+RELEASE_ASSETS = {
+    "v2.0": "2.54", "v2.1": "2.54", "v2.2": "2.54", "v2.3": "2.55",
+    "v3.0": "2.61", "v3.1": "2.61", "v3.2": "2.61",
+    "v4.3": "2.86", "v4.4": "2.81", "v4.5": "2.78", "v4.6": "2.78",
+    "v4.7": "2.78", "v4.8": "2.78", "v4.9": "2.78",
+    "v5.0": "2.79", "v5.1": "2.76", "v5.2": "2.73", "v5.3": "2.73",
+    "v5.4": "2.73", "v5.5": "2.75", "v5.6": "2.85", "v5.7": "2.75",
+    "v5.9": "2.76", "v6.0": "2.76", "v6.1": "2.76",
+}
+
+# 开发时间线要展示的关键提交（按时间顺序）；文案取自 commit，不手写。
+MILESTONES = [
+    "2e6c3f2", "2962e31", "a5deb7e", "d45a253", "199c744", "658a52d",
+    "2db9b30", "66b7bb6", "900d85e", "a878755", "098f4ef", "bab5980",
+    "f044093", "2985c7b", "6a7cfbe", "52243a3", "23a58d1", "6dafd64",
 ]
+
 # SHOTS : 关键界面截图清单（文件名 + 一句话说明），文件放在 logs/ 或 artifacts/ 下
-# STATS : 作品关键指标，封面后的第一张表就是它
 
 BUGS = [
     ("B1", "新手引导卡死：整屏变暗、说明卡不显示、点哪都没反应", "说明卡只按目标控件定位；目标在屏幕外时卡片跑到屏幕外；遮罩拦截触摸且无兜底", "目标自动滚动进可视区；卡片位置夹在屏幕内；点遮罩任意处=下一步；固定底部「跳过引导」；1.6 秒超时自动结束；返回键关闭", "模拟器实测 4 步可完成、可跳过、重启不再弹"),
@@ -57,27 +76,6 @@ BUGS = [
     ("B10", "连续「重玩另一条路」后返回层级混乱", "直接启动聊天页并 finish 自己，中间页残留", "重玩带 FLAG_ACTIVITY_CLEAR_TOP，返回落到剧本选择页", "重玩→聊天页，返回→剧本选择页"),
 ]
 
-TIMELINE = [
-    ("11-22 17:36", "初始化 Android 工程骨架（零依赖、可编译，含剧本与校验脚本）", "提交 2e6c3f2"),
-    ("11-22 17:40", "主线剧本扩到 21 节点，新增刷单返利剧本，修复 Android 16 返回键", "提交 2962e31"),
-    ("11-22 17:41", "补充真机运行截图，供作品说明书与 PPT 使用", "提交 805be26"),
-    ("11-22 17:45", "剧本校验脚本新增一致性规则：有金额损失的选项必须标为高风险", "提交 a5deb7e"),
-    ("11-22 18:16", "像素风全面改版：书本书架、翻页动效、本地注册、像素字体、损失滚动", "提交 e98c673"),
-    ("11-22 18:52", "内容补齐：六类 17 本剧本、405 节点、71 条来源", "提交 dd2e383"),
-    ("11-22 19:44", "翻书动画改为「封面掀开露内页」，聊天消息改为逐条发送", "提交 57bb9d3 / 140e775"),
-    ("11-22 19:58", "修复翻书缩放锚点偏左、书页列表 3D 倾斜，像素字体加粗", "提交 17afdb8"),
-    ("11-22 20:02", "书本改为 1:1.45 竖版比例，书架底部新增反诈四步口诀", "提交 c12928f / 18b1325"),
-    ("11-22 20:13", "新增设置页：字体样式、字号、清除本地记录", "提交 439f72d"),
-    ("11-22 20:24", "说话人彩色头像；骗子换号时同步更换名字与头像颜色", "提交 ba0a0ae / 5f8870c"),
-    ("11-22 20:31", "应用图标定稿（书架三本书 + 反诈徽章），含自适应图标", "提交 ff93cef"),
-    ("11-22 20:43", "新增剧本工坊、复盘分享海报、桌面小组件（v2.0 发布）", "提交 67a315b"),
-    ("11-22 21:14", "首次进入的聚光灯新手引导（v2.1 发布）", "提交 224cc31"),
-    ("11-22 21:17", "字号新增「超大」档，选项改横向滑动（v2.2 发布）", "提交 6951bb2"),
-    ("11-22 22:10", "修复 10 项缺陷（含引导卡死），新增隐藏运行日志（v2.3 发布）", "提交 29194e8"),
-    ("11-23 20:31", "新增技术路线图（5 阶段 + 4 层架构 + 关键决策）", "提交 bbf6129"),
-    ("11-24 09:20", "界面重构为三主界面：首页（轮播+书架+口诀）/ 剧本（平铺+搜索筛选+加号）/ 我的（档案+设置）", "v3.0 发布"),
-]
-
 SHOTS = [
     ("new-tab-home-clean.png", "首页：顶部真实案例轮播 + 反诈书架（6 本）+ 反诈四步口诀"),
     ("new-tab-scripts.png", "剧本页：搜索 + 分类筛选 + 全部剧本平铺，右下角「＋」新建/导入"),
@@ -89,18 +87,6 @@ SHOTS = [
     ("new-guide-2.png", "新手引导：聚光灯高亮（5 步，会自动切换 Tab，可随时跳过）"),
     ("new-log-page.png", "隐藏运行日志：我的 → 关于长按 2 秒进入，可复制 / 清空"),
     ("share-sheet.png", "复盘页生成分享海报，并通过系统分享面板发送"),
-]
-STATS = [
-    ("剧本数量", "6 类 17 本"),
-    ("剧情节点", "405 个"),
-    ("可核验来源", "71 条"),
-    ("Java 代码", "38 个类 / 6,100+ 行"),
-    ("XML 布局", "40 个 / 1,150 行"),
-    ("第三方依赖", "0"),
-    ("申请权限", "0（不联网、不收集个人信息）"),
-    ("安装包体积", "2.61 MB"),
-    ("代码提交", "34 次（完整记录可查）"),
-    ("版本发布", "v2.0 / v2.1 / v2.2 / v2.3 / v3.0"),
 ]
 
 
@@ -129,6 +115,70 @@ def git_commits():
         if len(parts) == 3:
             rows.append(parts)
     return rows
+
+
+S = gen_stats.collect()  # 数据口径快照：STATS 和正文里的数字都取自这里
+
+
+def _git_text(*args):
+    """跑一条 git 命令，返回去掉首尾空白的标准输出（UTF-8 解码）。"""
+    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    return out.stdout.decode("utf-8", "replace").strip()
+
+
+def _clean_subject(subject):
+    """去掉 commit 说明前面的 feat:/fix(ui): 等前缀，表格里更紧凑。"""
+    return re.sub(r"^(feat|fix|docs|chore|refactor|test|style)(\([^)]*\))?:\s*", "", subject)
+
+
+def build_timeline():
+    """从关键提交生成开发时间线：[(时间, 提交说明, 证据), ...]。"""
+    rows = []
+    for rev in MILESTONES:
+        info = _git_text("show", "-s", "--format=%ad|%s", "--date=format:%m-%d %H:%M", rev)
+        if "|" not in info:
+            continue  # 浅克隆/导出包缺这个提交时跳过，不让整本册子生成失败
+        date, subject = info.split("|", 1)
+        rows.append((date, _clean_subject(subject), f"提交 `{rev}`"))
+    return rows
+
+
+def build_releases():
+    """从 git 标签生成版本发布记录：[(版本, 发布时间, 体积, 本版说明), ...]。"""
+    tags = _git_text(
+        "for-each-ref", "--sort=creatordate", "refs/tags", "--format=%(refname:short)"
+    ).splitlines()
+    rows = []
+    for tag in tags:
+        info = _git_text("show", "-s", "--format=%Y-%m-%d %H:%M|%s", tag)
+        if "|" not in info:
+            continue
+        date, subject = info.split("|", 1)
+        size = RELEASE_ASSETS.get(tag)
+        rows.append((tag, date, f"{size} MB" if size else "—", _clean_subject(subject)))
+    return rows
+
+
+def build_stats():
+    """作品关键指标：数字全部来自 tools/gen_stats.py，不再手抄。"""
+    return [
+        ("剧本数量", f'{S["categories"]} 类 {S["scripts"]} 本'),
+        ("剧情节点", f'{S["nodes"]} 个'),
+        ("决策点", f'{S["decisions"]} 个（每本 {S["decision_min"]}–{S["decision_max"]}）'),
+        ("可核验来源", f'{S["sources"]} 条（{S["unique_urls"]} 个唯一链接）'),
+        ("Java 代码", f'{S["java_classes"]} 个类 / {S["java_lines"]:,} 行'),
+        ("XML 布局", f'{S["xml_files"]} 个 / {S["xml_lines"]:,} 行'),
+        ("第三方依赖", "0"),
+        ("申请权限", "0（不联网、不收集个人信息）"),
+        ("安装包体积", f'{S["latest_apk_mb"]} MB（{S["latest_release"]} Release）'),
+        ("代码提交", f'{S["commits"]} 次'),
+        ("版本发布", f'{S["releases"]} 个 Release（{S["release_range"]}）'),
+    ]
+
+
+TIMELINE = build_timeline()
+RELEASES = build_releases()
+STATS = build_stats()
 
 
 def set_cn_font(run, size=None, bold=False, color=None, name="Microsoft YaHei"):
@@ -295,8 +345,8 @@ para(doc, "反诈剧本杀", 34, True, BRAND, WD_ALIGN_PARAGRAPH.CENTER, 6)
 para(doc, "过 程 记 录 册", 22, True, INK, WD_ALIGN_PARAGRAPH.CENTER, 20)
 para(doc, "世界职业院校技能大赛 · 新一代信息技术赛道 · 中职组", 12, False, GREY, WD_ALIGN_PARAGRAPH.CENTER, 6)
 para(doc, "作品形态：Android 原生应用（零第三方依赖 · 零权限 · 零联网）", 11, False, GREY, WD_ALIGN_PARAGRAPH.CENTER, 40)
-para(doc, "记录周期：2026-11-22 ~ 2026-11-24", 11, False, INK, WD_ALIGN_PARAGRAPH.CENTER, 6)
-para(doc, "对应版本：v3.0　｜　安装包：antifraud-v3.0-debug.apk（2.61 MB）", 11, False, INK, WD_ALIGN_PARAGRAPH.CENTER, 6)
+para(doc, "记录周期：2026-11-22 ~ 2026-11-26", 11, False, INK, WD_ALIGN_PARAGRAPH.CENTER, 6)
+para(doc, "对应版本：v6.1　｜　安装包：antifraud-v6.1-debug.apk（2.76 MB）", 11, False, INK, WD_ALIGN_PARAGRAPH.CENTER, 6)
 para(doc, "本册内容全部来自真实提交记录、真实截图与真实版本发布，未做任何虚构。", 10, False, GREY, WD_ALIGN_PARAGRAPH.CENTER, 6)
 doc.add_page_break()  # 封面单独一页
 
@@ -307,12 +357,12 @@ para(doc, "「反诈剧本杀」是一款像素风的安卓应用：把真实诈
           "结束后逐节点复盘“你选了哪一步、为什么危险、正确做法是什么”，并能翻回公开报道原文核对。")
 para(doc, "设计上坚持三条：不联网、不申请任何权限、不收集个人信息；技术上零第三方依赖，"
           "剧本是 JSON 数据而不是代码——加一本剧本只需要加一个文件，不改一行 Java。")
-heading(doc, "作品关键指标（截至 v2.3）", 2)
+heading(doc, "作品关键指标（截至 v6.1）", 2)
 table(doc, ["指标", "数值"], [(k, v) for k, v in STATS], widths=[6, 11])
 
 # ---- 二、开发时间线 ----
 heading(doc, "二、开发时间线")
-para(doc, "下表按真实提交时间排列，每一项都对应仓库里的一次提交，可用于核对开发过程的可追溯性。")
+para(doc, "下表取每个版本节点的关键提交，每一项都对应仓库里的一次提交；完整提交清单见第三节。")
 table(doc, ["时间", "完成内容", "证据"], TIMELINE, widths=[3.0, 10.0, 4.0], font_size=8)
 
 # ---- 三、提交记录 ----
@@ -325,22 +375,25 @@ table(doc, ["#", "时间", "提交", "说明"],
 
 # ---- 四、版本发布 ----
 heading(doc, "四、版本发布记录")
-para(doc, "每个版本都打包成 APK 并发布，评委可现场对照版本差异验证迭代过程。")
+para(doc, "每个版本都打包成 APK 并发布（体积取自 GitHub Releases 实际附件），评委可现场对照版本差异验证迭代过程。")
 table(doc, ["版本", "发布时间", "安装包", "本版新增 / 修复"],
       [(a, b, c, d) for a, b, c, d in RELEASES], widths=[2.0, 4.0, 2.5, 8.5])
 
 # ---- 五、功能演进 ----
 heading(doc, "五、功能演进对照")
 table(doc, ["功能", "引入版本", "说明"], [
-    ("书架 + 翻书动效 + 聊天 + 损失账本 + 复盘 + 来源", "v0.x（首日）", "作品核心闭环：选书 → 走骗局 → 看后果 → 复盘"),
-    ("说话人彩色头像 / 换号换名换色", "v1.7", "同一局内按出现顺序分配颜色，避开我方红色"),
-    ("设置页：字体样式 + 4 档字号", "v1.8 → v2.2", "像素/系统字体；标准 / 大 / 特大 / 超大（1.55×）"),
+    ("书架 + 翻书动效 + 聊天 + 损失账本 + 复盘 + 来源", "v2.0", "作品核心闭环：选书 → 走骗局 → 看后果 → 复盘"),
+    ("说话人彩色头像 / 换号换名换色", "v2.0", "同一局内按出现顺序分配颜色，避开我方红色"),
+    ("设置页：字体样式 + 4 档字号", "v2.0 → v5.6", "像素/系统字体；四档字号最大 2.1×"),
     ("剧本工坊（新建/编辑/校验/导入/导出）", "v2.0", "本地创作，用系统文件选择器交换 JSON，不需要服务器"),
     ("复盘分享海报", "v2.0", "Canvas 生成 1080×1350 像素海报并调起系统分享"),
     ("桌面小组件", "v2.0", "显示防骗贴士与读书战绩，点击回到 App"),
-    ("新手引导（聚光灯 4 步）", "v2.1", "首次进入触发，可跳过，只弹一次"),
+    ("新手引导（聚光灯 5 步）", "v2.1 → v5.9", "首次进入触发；v5.9 重写为可中断、可跳过、步骤编号正确"),
     ("运行日志（隐藏入口）", "v2.3", "「我的 → 关于」长按 2 秒进入，只写本机，便于定位问题"),
     ("三主界面 + 首页轮播 + 剧本平铺 + 加号", "v3.0", "底部零依赖自绘导航；点书翻页后自动跳到剧本页并筛选分类"),
+    ("首页 9 张自绘配图 / 书本封面与烫金 / 像素头像", "v4.3–v5.4", "配图与封面全部 Canvas/脚本绘制，不使用图库照片"),
+    ("FlowLayout 自动折行 / 弹窗改像素风", "v5.7–v6.0", "大字号下按钮与分类不再需要左右滑动"),
+    ("全项目中文注释（注释率 12.1% → 38.8%）", "v6.1", "每个类、每个方法都有设计说明，便于学生阅读和答辩"),
 ], widths=[7.5, 3.5, 6.0], font_size=8.5)
 
 # ---- 六、缺陷与修复 ----
@@ -363,13 +416,13 @@ picture(doc, "技术路线图.png", "技术路线图：5 个阶段 / 4 层架构
 doc.add_page_break()  # 材料清单也单独起页，方便评审查阅
 heading(doc, "八、过程材料清单")
 table(doc, ["材料", "所在位置", "说明"], [
-    ("剧本与来源", "app/src/main/assets/scripts/*.json；docs/sources.md", "17 本剧本，405 节点，71 条来源，每条含标题/发布方/日期/链接"),
+    ("剧本与来源", "app/src/main/assets/scripts/*.json；docs/sources.md", f'{S["scripts"]} 本剧本，{S["nodes"]} 节点，{S["sources"]} 条来源，每条含标题/发布方/日期/链接'),
     ("剧本校验脚本", "tools/validate_script.py", "检查断链、选项数量、结局、高风险标记、来源字段；当前 0 错误"),
     ("运行日志", "设置 → 长按「关于」2 秒", "记录页面跳转、每次选择、损失变化、引导过程、崩溃堆栈"),
     ("技术路线图", "docs/技术路线图.md；artifacts/技术路线图.png", "5 阶段路线 + 4 层架构 + 关键决策取舍"),
     ("项目介绍", "docs/项目介绍.md", "问题、做法、创新点、技术实现、数据规模、合规说明"),
     ("前后测与问卷", "docs/test-pre-post.md；docs/survey.md", "10 题前后测与课后问卷（成绩【待实测】）"),
-    ("安装包", "dist/antifraud-v2.3-debug.apk；GitHub Release", "四个版本均可下载，可对照验证迭代"),
+    ("安装包", "GitHub Releases（v2.0–v6.1）", f'{S["releases"]} 个版本均可下载 APK，可对照验证迭代；最新 v6.1 为 {S["latest_apk_mb"]} MB'),
 ], widths=[3.5, 6.5, 7.0], font_size=8)
 
 # ---- 九、声明 ----
@@ -379,7 +432,7 @@ para(doc, "2. 所有截图来自演示机实际运行；界面中不含真实平
 para(doc, "3. 案例均据公开报道改编，人物匿名、平台名虚构；来源与改编说明见剧本 JSON 的 sources 字段与 docs/sources.md。", 10)
 para(doc, "4. 作品为教学演示作品，与公安等任何机构无隶属关系，不使用官方标识。", 10)
 para(doc, "5. 尚未实测的数据（30 人前后测、冷启动耗时）在材料中一律标注【待实测】，不以估算值代替。", 10)
-para(doc, "核验入口：GitHub 仓库 https://github.com/font555/antifraud-script （公开）；安装包见 Releases v2.0–v2.3。", 10, True, BRAND)
+para(doc, "核验入口：GitHub 仓库 https://github.com/font555/antifraud-script （公开）；安装包见 Releases v2.0–v6.1。", 10, True, BRAND)
 
 doc.save(OUT_DOCX)  # 保存 Word
 print("saved", OUT_DOCX)
@@ -392,8 +445,9 @@ print("saved", OUT_DOCX)
 md = []  # Markdown 用「先攒列表、最后一次性写入」的方式拼，避免频繁开文件
 md.append("# 反诈剧本杀 · 过程记录册\n")  # 标题与说明
 md.append("> 世界职业院校技能大赛 · 新一代信息技术赛道 · 中职组\n")
-md.append("> 记录周期：2026-11-22 ~ 2026-11-24 ｜ 对应版本：v2.3 ｜ 安装包 2.55 MB\n")
+md.append("> 记录周期：2026-11-22 ~ 2026-11-26 ｜ 对应版本：v6.1 ｜ 安装包 2.76 MB\n")
 md.append("> 本册内容全部来自真实提交记录、真实截图与真实版本发布，未做虚构。\n")
+md.append("> 数字口径由 `tools/gen_stats.py` 计算；提交记录由 `git log` 实时读取。\n")
 md.append("\n## 一、作品概述\n\n")  # 第一章：作品概述（与 Word 版逐段对应）
 md.append("「反诈剧本杀」是一款像素风的安卓应用：把真实诈骗案件改编成可以“走一遍”的书。"
           "学生在 6–8 分钟里经历一次完整骗局，每一步做选择，顶部账本实时显示已损失金额，"
@@ -403,7 +457,7 @@ md.append("设计上坚持三条：不联网、不申请任何权限、不收集
 md.append("| 指标 | 数值 |\n|---|---|\n")  # 指标表：Markdown 表格靠表头分隔行定义列，不能漏
 for k, v in STATS:
     md.append(f"| {k} | {v} |\n")
-md.append("\n## 二、开发时间线\n\n| 时间 | 完成内容 | 证据 |\n|---|---|---|\n")  # 开发时间线
+md.append("\n## 二、开发时间线\n\n> 下表取每个版本节点的关键提交，完整提交清单见第三节。\n\n| 时间 | 完成内容 | 证据 |\n|---|---|---|\n")  # 开发时间线
 for t, what, ev in TIMELINE:
     md.append(f"| {t} | {what} | {ev} |\n")
 md.append(f"\n## 三、代码提交记录（共 {len(commits)} 次）\n\n| # | 时间 | 提交 | 说明 |\n|---|---|---|---|\n")  # 提交记录：条数直接取实时读到的数量
@@ -413,12 +467,16 @@ md.append("\n## 四、版本发布记录\n\n| 版本 | 发布时间 | 安装包 
 for a, b, c_, d in RELEASES:
     md.append(f"| {a} | {b} | {c_} | {d} |\n")
 md.append("\n## 五、功能演进对照\n\n| 功能 | 引入版本 | 说明 |\n|---|---|---|\n")  # 功能演进对照
-md.append("| 书架 + 翻书动效 + 聊天 + 损失账本 + 复盘 + 来源 | v0.x（首日） | 核心闭环：选书 → 走骗局 → 看后果 → 复盘 |\n")
-md.append("| 说话人彩色头像 / 换号换名换色 | v1.7 | 同局内按出现顺序分配颜色，避开我方红色 |\n")
-md.append("| 设置页：字体样式 + 4 档字号 | v1.8 → v2.2 | 像素/系统字体；标准 / 大 / 特大 / 超大（1.55×） |\n")
+md.append("| 书架 + 翻书动效 + 聊天 + 损失账本 + 复盘 + 来源 | v2.0 | 核心闭环：选书 → 走骗局 → 看后果 → 复盘 |\n")
+md.append("| 说话人彩色头像 / 换号换名换色 | v2.0 | 同局内按出现顺序分配颜色，避开我方红色 |\n")
+md.append("| 设置页：字体样式 + 4 档字号 | v2.0 → v5.6 | 像素/系统字体；四档字号最大 2.1× |\n")
 md.append("| 剧本工坊、复盘分享海报、桌面小组件 | v2.0 | 本地创作与分享，不需要服务器 |\n")
-md.append("| 新手引导（聚光灯 4 步） | v2.1 | 首次进入触发，可跳过，只弹一次 |\n")
+md.append("| 新手引导（聚光灯 5 步） | v2.1 → v5.9 | v5.9 重写为可中断、可跳过、步骤编号正确 |\n")
 md.append("| 运行日志（隐藏入口） | v2.3 | 设置页长按「关于」2 秒进入，只写本机 |\n")
+md.append("| 三主界面 + 首页轮播 + 剧本平铺 + 加号 | v3.0 | 底部零依赖自绘导航；点书翻页后自动跳到剧本页并筛选分类 |\n")
+md.append("| 首页 9 张自绘配图 / 书本封面与烫金 / 像素头像 | v4.3–v5.4 | 配图与封面全部 Canvas/脚本绘制，不使用图库照片 |\n")
+md.append("| FlowLayout 自动折行 / 弹窗改像素风 | v5.7–v6.0 | 大字号下按钮与分类不再需要左右滑动 |\n")
+md.append("| 全项目中文注释（注释率 12.1% → 38.8%） | v6.1 | 每个类、每个方法都有设计说明 |\n")
 md.append("\n## 六、缺陷发现与修复记录\n\n| 编号 | 现象 | 原因 | 修复方式 | 验证结果 |\n|---|---|---|---|---|\n")  # 缺陷与修复：用 join 拼成一行，条目里不能含竖线（会在 BUGS 里提前保证）
 for b in BUGS:
     md.append("| " + " | ".join(b) + " |\n")
@@ -433,7 +491,7 @@ md.append("- 运行日志：设置 → 长按「关于」2 秒\n")
 md.append("- 技术路线图：`docs/技术路线图.md`；`artifacts/技术路线图.png`\n")
 md.append("- 项目介绍：`docs/项目介绍.md`\n")
 md.append("- 前后测与问卷：`docs/test-pre-post.md`；`docs/survey.md`（成绩【待实测】）\n")
-md.append("- 安装包：`dist/antifraud-v2.3-debug.apk`；GitHub Releases v2.0–v2.3\n")
+md.append(f'- 安装包：GitHub Releases（v2.0–v6.1），共 {S["releases"]} 个版本可下载；最新 v6.1 为 {S["latest_apk_mb"]} MB\n')
 md.append("\n## 九、真实性声明\n\n")  # 真实性声明
 md.append("1. 提交记录、版本号、安装包体积均来自仓库与发布记录，可现场核验。\n")
 md.append("2. 截图来自演示机实际运行，不含真实平台名、账号、二维码与个人信息。\n")

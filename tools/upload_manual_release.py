@@ -24,7 +24,7 @@ import time
 import urllib.parse
 import urllib.request
 
-ROOT = r"C:\Users\Lecoo\Desktop\antifraud-script"  # 本地仓库根目录
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根目录（本文件在 tools/ 下）
 REPO = "font555/antifraud-script"  # 目标仓库
 API = "https://api.github.com"  # REST API 根地址
 UPLOADS = "https://uploads.github.com"  # 附件上传专用域名

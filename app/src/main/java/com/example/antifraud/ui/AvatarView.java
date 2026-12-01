@@ -2,10 +2,11 @@ package com.example.antifraud.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.View;
+
+import com.example.antifraud.R;
 
 /**
  * 像素风头像：纯 Canvas 绘制，按索引画不同的"像素小人/小动物"。
@@ -25,31 +26,50 @@ import android.view.View;
  */
 public class AvatarView extends View {
 
-    /** 深墨色：所有描边、眼睛、鼻子都用它，是整个 App 统一的「墨线」 */
-    private static final int INK = Color.parseColor("#3A2A1E");
-    /** 肤色：脸的主体色，偏暖的米黄 */
-    private static final int FACE = Color.parseColor("#F6E0BE");
-    /** 深肤色：熊耳朵、熊鼻子这种要比脸深一档的地方用 */
-    private static final int FACE_DARK = Color.parseColor("#E2C79E");
-    /** 腮红色：用品牌橙红，少量点缀，让头像有点气色 */
-    private static final int BLUSH = Color.parseColor("#E4572E");
-    /** 奶白色：星星头像和部分高光用 */
-    private static final int WHITE = Color.parseColor("#FFF6DC");
+    /**
+     * 头像画布上用到的颜色：全部从 res/values(-night)/colors.xml 取。
+     *
+     * <p>为什么不再写 Color.parseColor("#..."）：像素小人的墨线、肤色、腮红都是界面颜色的一部分，
+     * 深色模式要能跟着调（例如腮红在深色下更亮一点），写死的色值做不到这一点。
+     * 具体数值见 colors.xml 的 avatar_ 开头的 token，浅色下和改造前完全一致。</p>
+     */
+    private int ink;
+    private int face;
+    private int faceDark;
+    private int blush;
+    private int cream;
 
     /** 头像背景色：由调用方给，同一页面里不同人给不同色 */
-    private int bgColor = Color.parseColor("#E4572E");
+    private int bgColor;
     /** 头像类型 0~5，构造时会被取模限制在这个范围内 */
     private int type = 0;
     private final Paint paint = new Paint();   // 像素风：不抗锯齿，硬边
 
+    /**
+     * 从主题资源里把画布颜色取出来。
+     * 两个构造器都要调一次，保证无论代码 new 还是 XML inflate 都有正确的颜色。
+     *
+     * @param c 控件所在的 Context（已经带上当前主题的 Configuration）
+     */
+    private void initColors(Context c) {
+        ink = c.getColor(R.color.avatar_ink);          // 深墨色：描边、眼睛、鼻子
+        face = c.getColor(R.color.avatar_face);        // 肤色：脸的主体色
+        faceDark = c.getColor(R.color.avatar_face_dark); // 深肤色：熊耳朵、熊鼻子
+        blush = c.getColor(R.color.avatar_blush);      // 腮红色
+        cream = c.getColor(R.color.avatar_cream);      // 奶白：星星头像与高光
+        bgColor = c.getColor(R.color.avatar_default);  // 默认头像底色（调用方通常还会覆盖）
+    }
+
     /** 代码里 new 出来的构造器（聊天页给每条消息建头像时用） */
     public AvatarView(Context c) {
         super(c);
+        initColors(c);
     }
 
     /** XML 里声明的构造器（本项目目前没用到，保留给以后在布局里直接摆头像） */
     public AvatarView(Context c, AttributeSet a) {
         super(c, a);
+        initColors(c);
     }
 
     /**
@@ -83,7 +103,7 @@ public class AvatarView extends View {
         paint.setColor(bgColor);
         canvas.drawRect(0, 0, w, h, paint);
         //   第二步：四条边各画一条深色边，围出一圈 0.7u 厚的「相框」
-        paint.setColor(INK);
+        paint.setColor(ink);
         float b = Math.max(2f, u * 0.7f);
         canvas.drawRect(0, 0, w, b, paint);            // 上边
         canvas.drawRect(0, h - b, w, h, paint);        // 下边
@@ -149,35 +169,35 @@ public class AvatarView extends View {
         float top = cy - fh / 2f;
         // 脸（像素圆角：中间大块 + 四角小块）
         //   第一块：左右各收 1u，撑满整个高度 —— 这是脸的「竖着的那一块」
-        block(canvas, left + u, top, fw - u * 2, fh, FACE);
+        block(canvas, left + u, top, fw - u * 2, fh, face);
         //   第二块：上下各收 1u，撑满整个宽度 —— 这是脸的「横着的那一块」
         //   两块叠起来，四个角天然缺一块，形成像素圆角
-        block(canvas, left, top + u, fw, fh - u * 2, FACE);
+        block(canvas, left, top + u, fw, fh - u * 2, face);
         // 头发
         //   刘海：脸顶上一条 1.5u 厚的深色横条，位置略高于脸顶（-0.4u），压住额头
-        block(canvas, left, top - u * 0.4f, fw, u * 1.5f, INK);
+        block(canvas, left, top - u * 0.4f, fw, u * 1.5f, ink);
         //   左右两撮鬓角：从刘海两端往下垂 0.9u，把脸框住
-        block(canvas, left + u * 0.6f, top + u * 1.0f, u * 1.1f, u * 0.9f, INK);
-        block(canvas, left + fw - u * 1.7f, top + u * 1.0f, u * 1.1f, u * 0.9f, INK);
+        block(canvas, left + u * 0.6f, top + u * 1.0f, u * 1.1f, u * 0.9f, ink);
+        block(canvas, left + fw - u * 1.7f, top + u * 1.0f, u * 1.1f, u * 0.9f, ink);
         // 眼睛：两个 1u × 1.1u 的深色小方块，左右各一个，间距 3u
-        block(canvas, cx - u * 2.0f, cy - u * 0.4f, u * 1.0f, u * 1.1f, INK);
-        block(canvas, cx + u * 1.0f, cy - u * 0.4f, u * 1.0f, u * 1.1f, INK);
+        block(canvas, cx - u * 2.0f, cy - u * 0.4f, u * 1.0f, u * 1.1f, ink);
+        block(canvas, cx + u * 1.0f, cy - u * 0.4f, u * 1.0f, u * 1.1f, ink);
         if (glasses) {
             // 学霸：方框眼镜 + 横梁
             //   左右各一个「口」字：上横、下横两条，每条 2.2u 长、0.3u 厚
-            block(canvas, cx - u * 2.6f, cy - u * 0.9f, u * 2.2f, u * 0.3f, INK);
-            block(canvas, cx - u * 2.6f, cy + u * 0.7f, u * 2.2f, u * 0.3f, INK);
-            block(canvas, cx + u * 0.4f, cy - u * 0.9f, u * 2.2f, u * 0.3f, INK);
-            block(canvas, cx + u * 0.4f, cy + u * 0.7f, u * 2.2f, u * 0.3f, INK);
+            block(canvas, cx - u * 2.6f, cy - u * 0.9f, u * 2.2f, u * 0.3f, ink);
+            block(canvas, cx - u * 2.6f, cy + u * 0.7f, u * 2.2f, u * 0.3f, ink);
+            block(canvas, cx + u * 0.4f, cy - u * 0.9f, u * 2.2f, u * 0.3f, ink);
+            block(canvas, cx + u * 0.4f, cy + u * 0.7f, u * 2.2f, u * 0.3f, ink);
             //   鼻梁横梁：两只镜框中间的一小段，位置在两眼之间
-            block(canvas, cx - u * 0.4f, cy - u * 0.2f, u * 0.8f, u * 0.3f, INK);
+            block(canvas, cx - u * 0.4f, cy - u * 0.2f, u * 0.8f, u * 0.3f, ink);
         }
         // 腮红 + 嘴
         //   腮红：左右各一块 1u × 0.5u 的橙红色，位置在眼睛下方一格
-        block(canvas, cx - u * 2.3f, cy + u * 1.1f, u * 1.0f, u * 0.5f, BLUSH);
-        block(canvas, cx + u * 1.3f, cy + u * 1.1f, u * 1.0f, u * 0.5f, BLUSH);
+        block(canvas, cx - u * 2.3f, cy + u * 1.1f, u * 1.0f, u * 0.5f, blush);
+        block(canvas, cx + u * 1.3f, cy + u * 1.1f, u * 1.0f, u * 0.5f, blush);
         //   嘴：脸中线偏下一点的一小横，1.2u 宽，简单的一字嘴
-        block(canvas, cx - u * 0.6f, cy + u * 1.3f, u * 1.2f, u * 0.4f, INK);
+        block(canvas, cx - u * 0.6f, cy + u * 1.3f, u * 1.2f, u * 0.4f, ink);
     }
 
     /**
@@ -191,23 +211,23 @@ public class AvatarView extends View {
         float top = cy - fh / 2f;
         // 耳朵（阶梯三角）
         //   左耳：先一小块窄的（0.8u）在最上面当耳尖，再一大块（1.4u）在下面当耳根
-        block(canvas, left + u * 0.4f, top - u * 1.6f, u * 0.8f, u * 0.6f, INK);
-        block(canvas, left + u * 0.2f, top - u * 1.0f, u * 1.4f, u * 1.2f, INK);
+        block(canvas, left + u * 0.4f, top - u * 1.6f, u * 0.8f, u * 0.6f, ink);
+        block(canvas, left + u * 0.2f, top - u * 1.0f, u * 1.4f, u * 1.2f, ink);
         //   右耳：同样的阶梯，水平镜像到右边
-        block(canvas, left + fw - u * 1.6f, top - u * 1.6f, u * 0.8f, u * 0.6f, INK);
-        block(canvas, left + fw - u * 1.6f, top - u * 1.0f, u * 1.4f, u * 1.2f, INK);
+        block(canvas, left + fw - u * 1.6f, top - u * 1.6f, u * 0.8f, u * 0.6f, ink);
+        block(canvas, left + fw - u * 1.6f, top - u * 1.0f, u * 1.4f, u * 1.2f, ink);
         // 脸：和学生一样用两块矩形叠出像素圆角
-        block(canvas, left + u, top, fw - u * 2, fh, FACE);
-        block(canvas, left, top + u, fw, fh - u * 2, FACE);
+        block(canvas, left + u, top, fw - u * 2, fh, face);
+        block(canvas, left, top + u, fw, fh - u * 2, face);
         // 眼睛 + 鼻子 + 胡须
         //   眼睛：两个 0.9u 的小方块，比学生的眼睛小，显得更「萌」
-        block(canvas, cx - u * 1.9f, cy - u * 0.5f, u * 0.9f, u * 0.9f, INK);
-        block(canvas, cx + u * 1.0f, cy - u * 0.5f, u * 0.9f, u * 0.9f, INK);
+        block(canvas, cx - u * 1.9f, cy - u * 0.5f, u * 0.9f, u * 0.9f, ink);
+        block(canvas, cx + u * 1.0f, cy - u * 0.5f, u * 0.9f, u * 0.9f, ink);
         //   鼻子：脸中间的一块橙红色小三角（0.8u 宽、0.5u 高），当猫鼻子
-        block(canvas, cx - u * 0.4f, cy + u * 0.4f, u * 0.8f, u * 0.5f, BLUSH);
+        block(canvas, cx - u * 0.4f, cy + u * 0.4f, u * 0.8f, u * 0.5f, blush);
         //   胡须：左右各一条 1.4u 长的细横线，从脸的两侧伸出去
-        block(canvas, left - u * 0.6f, cy + u * 0.5f, u * 1.4f, u * 0.25f, INK);
-        block(canvas, left + fw - u * 0.8f, cy + u * 0.5f, u * 1.4f, u * 0.25f, INK);
+        block(canvas, left - u * 0.6f, cy + u * 0.5f, u * 1.4f, u * 0.25f, ink);
+        block(canvas, left + fw - u * 0.8f, cy + u * 0.5f, u * 1.4f, u * 0.25f, ink);
     }
 
     /**
@@ -221,23 +241,23 @@ public class AvatarView extends View {
         float top = cy - fh / 2f;
         // 长耳
         //   左耳：外面一层肤色 1.3u 宽、2.8u 高，里面再嵌 0.7u 宽的粉内耳
-        block(canvas, left + u * 1.0f, top - u * 2.6f, u * 1.3f, u * 2.8f, FACE);
-        block(canvas, left + u * 1.3f, top - u * 2.2f, u * 0.7f, u * 1.8f, BLUSH);
+        block(canvas, left + u * 1.0f, top - u * 2.6f, u * 1.3f, u * 2.8f, face);
+        block(canvas, left + u * 1.3f, top - u * 2.2f, u * 0.7f, u * 1.8f, blush);
         //   右耳：镜像
-        block(canvas, left + fw - u * 2.3f, top - u * 2.6f, u * 1.3f, u * 2.8f, FACE);
-        block(canvas, left + fw - u * 2.0f, top - u * 2.2f, u * 0.7f, u * 1.8f, BLUSH);
+        block(canvas, left + fw - u * 2.3f, top - u * 2.6f, u * 1.3f, u * 2.8f, face);
+        block(canvas, left + fw - u * 2.0f, top - u * 2.2f, u * 0.7f, u * 1.8f, blush);
         // 脸：两块矩形叠成像素圆角
-        block(canvas, left + u, top, fw - u * 2, fh, FACE);
-        block(canvas, left, top + u, fw, fh - u * 2, FACE);
+        block(canvas, left + u, top, fw - u * 2, fh, face);
+        block(canvas, left, top + u, fw, fh - u * 2, face);
         // 眼睛 + 鼻子 + 腮红
         //   眼睛：两个 0.9u 的小方块
-        block(canvas, cx - u * 1.8f, cy - u * 0.4f, u * 0.9f, u * 0.9f, INK);
-        block(canvas, cx + u * 0.9f, cy - u * 0.4f, u * 0.9f, u * 0.9f, INK);
+        block(canvas, cx - u * 1.8f, cy - u * 0.4f, u * 0.9f, u * 0.9f, ink);
+        block(canvas, cx + u * 0.9f, cy - u * 0.4f, u * 0.9f, u * 0.9f, ink);
         //   鼻子：嘴上方一块橙红小方块
-        block(canvas, cx - u * 0.4f, cy + u * 0.6f, u * 0.8f, u * 0.5f, BLUSH);
+        block(canvas, cx - u * 0.4f, cy + u * 0.6f, u * 0.8f, u * 0.5f, blush);
         //   腮红：两颊各一块，位置比鼻子略低，兔子用双份腮红显得可爱
-        block(canvas, cx - u * 2.3f, cy + u * 0.9f, u * 0.9f, u * 0.5f, BLUSH);
-        block(canvas, cx + u * 1.4f, cy + u * 0.9f, u * 0.9f, u * 0.5f, BLUSH);
+        block(canvas, cx - u * 2.3f, cy + u * 0.9f, u * 0.9f, u * 0.5f, blush);
+        block(canvas, cx + u * 1.4f, cy + u * 0.9f, u * 0.9f, u * 0.5f, blush);
     }
 
     /**
@@ -250,19 +270,19 @@ public class AvatarView extends View {
         float left = cx - fw / 2f;
         float top = cy - fh / 2f;
         // 圆耳：两块 1.8u × 1.8u 的深肤色方块，一半压在脸顶上面
-        block(canvas, left + u * 0.2f, top - u * 1.2f, u * 1.8f, u * 1.8f, FACE_DARK);
-        block(canvas, left + fw - u * 2.0f, top - u * 1.2f, u * 1.8f, u * 1.8f, FACE_DARK);
+        block(canvas, left + u * 0.2f, top - u * 1.2f, u * 1.8f, u * 1.8f, faceDark);
+        block(canvas, left + fw - u * 2.0f, top - u * 1.2f, u * 1.8f, u * 1.8f, faceDark);
         // 脸：两块矩形叠成像素圆角
-        block(canvas, left + u, top, fw - u * 2, fh, FACE);
-        block(canvas, left, top + u, fw, fh - u * 2, FACE);
+        block(canvas, left + u, top, fw - u * 2, fh, face);
+        block(canvas, left, top + u, fw, fh - u * 2, face);
         // 眼睛 + 鼻 + 嘴
         //   眼睛：两个 0.9u 的小方块
-        block(canvas, cx - u * 1.9f, cy - u * 0.6f, u * 0.9f, u * 0.9f, INK);
-        block(canvas, cx + u * 1.0f, cy - u * 0.6f, u * 0.9f, u * 0.9f, INK);
+        block(canvas, cx - u * 1.9f, cy - u * 0.6f, u * 0.9f, u * 0.9f, ink);
+        block(canvas, cx + u * 1.0f, cy - u * 0.6f, u * 0.9f, u * 0.9f, ink);
         //   鼻：脸中间一个 1.6u × 0.9u 的深肤色方块（熊的鼻子是大块的）
-        block(canvas, cx - u * 0.8f, cy + u * 0.4f, u * 1.6f, u * 0.9f, FACE_DARK);
+        block(canvas, cx - u * 0.8f, cy + u * 0.4f, u * 1.6f, u * 0.9f, faceDark);
         //   嘴：鼻子下面一小块墨色，代表咧开的嘴
-        block(canvas, cx - u * 0.3f, cy + u * 0.5f, u * 0.6f, u * 0.4f, INK);
+        block(canvas, cx - u * 0.3f, cy + u * 0.5f, u * 0.6f, u * 0.4f, ink);
     }
 
     /**
@@ -271,7 +291,7 @@ public class AvatarView extends View {
      * 再把中心挖掉一块露出背景色，最后加两个眼睛当小脸。
      */
     private void drawStar(Canvas canvas, float cx, float cy, float u) {
-        int star = WHITE;
+        int star = cream;
         // 竖条：宽 1u、高 6u，形成星星的上下两个尖角
         block(canvas, cx - u * 0.5f, cy - u * 3.0f, u, u * 6.0f, star);
         // 横条：高 1u、宽 6u，形成左右两个尖角
@@ -285,7 +305,7 @@ public class AvatarView extends View {
         block(canvas, cx - u * 0.5f, cy - u * 0.5f, u, u, bgColor);
         // 眼睛（把星星当小脸）
         //   两颗 0.5u 的墨色小点，位置在中心两侧上方
-        block(canvas, cx - u * 1.1f, cy - u * 0.9f, u * 0.5f, u * 0.5f, INK);
-        block(canvas, cx + u * 0.6f, cy - u * 0.9f, u * 0.5f, u * 0.5f, INK);
+        block(canvas, cx - u * 1.1f, cy - u * 0.9f, u * 0.5f, u * 0.5f, ink);
+        block(canvas, cx + u * 0.6f, cy - u * 0.9f, u * 0.5f, u * 0.5f, ink);
     }
 }

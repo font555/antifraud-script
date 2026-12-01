@@ -54,6 +54,10 @@
         <activity android:name=".ui.ReviewActivity" android:exported="false" />
         <!-- 来源库页：列出剧本引用的真实案例报道，供核对 -->
         <activity android:name=".ui.SourcesActivity" android:exported="false" />
+        <!-- 成就墙页：28 枚勋章网格（我的 → 成就墙 → 查看全部），只从 App 内部进入 -->
+        <activity android:name=".ui.AchievementActivity" android:exported="false" />
+        <!-- 反诈分析报告页：六维雷达 + 明细 + 趋势（我的 → 反诈分析报告），只从 App 内部进入 -->
+        <activity android:name=".ui.AnalysisReportActivity" android:exported="false" />
 
         <!-- 复盘分享海报：把 cache 里的图片以 content:// 提供给系统分享（免权限、不要 androidx） -->
         <!-- exported="false"：只有本 App 能查询这个 provider；

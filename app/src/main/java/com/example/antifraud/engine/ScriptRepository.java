@@ -3,6 +3,7 @@ package com.example.antifraud.engine;
 import android.content.Context;
 import android.graphics.Color;
 
+import com.example.antifraud.R;
 import com.example.antifraud.model.CaseSource;
 import com.example.antifraud.model.Category;
 import com.example.antifraud.model.Choice;
@@ -16,8 +17,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 剧本仓库：负责从 assets/scripts 读取 JSON 并解析成 Script 对象。
@@ -41,6 +44,23 @@ public class ScriptRepository {
     /** assets 里放剧本的目录名；下面拼文件名时用 DIR + "/" + id + ".json" */
     private static final String DIR = "scripts";
 
+    // ---------------- 内置数据内存缓存（主题切换/页面重建加速用） ----------------
+    // 为什么能缓存：assets 里打包进 APK 的内置剧本和 categories.json 是只读资源，
+    // 同一个 APK 进程生命周期内不会变化；解析一次后复用，能显著缩短 MainActivity
+    // recreate（切主题）时三个 Tab 重新读数据的耗时。
+    // 失效条件/边界：
+    //   · 用户剧本（filesDir/scripts）**不进缓存**，每次实时读，导入/保存/删除立即生效；
+    //   · 用户同名剧本覆盖内置剧本时：load() 永远先查用户剧本，缓存只存"内置解析结果"，
+    //     所以覆盖/删除用户剧本也不会读到旧数据；
+    //   · 只有 App 进程重启（或换 APK）才会自然失效，符合"assets 只读"的前提；
+    //   · 缓存对象按只读使用（现有 UI 只读不写，不要拿去改字段）。
+    /** 内置剧本 id 列表缓存（assets/scripts 目录列表） */
+    private static List<String> builtinIdsCache;
+    /** 内置剧本解析结果缓存：key = 剧本 id（不含目录与 .json） */
+    private static final Map<String, Script> builtinScriptCache = new HashMap<>();
+    /** 分类列表缓存（assets/data/categories.json） */
+    private static List<Category> categoryCache;
+
     /**
      * 列出所有剧本 id：用户自己写的（filesDir/scripts）在内置剧本（assets/scripts）之前。
      * 新增剧本不用改代码。
@@ -59,6 +79,28 @@ public class ScriptRepository {
                 ids.add(id);
             }
         }
+        List<String> builtin = builtinIdsFromAssets(ctx);
+        for (String id : builtin) {
+            if (!ids.contains(id)) { // 用户剧本已经占了同名位置，内置的就不再重复出现
+                ids.add(id);
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * 读 assets/scripts 目录下的内置剧本 id 列表（结果缓存）。
+     *
+     * <p>assets 不可变，所以列一次目录就够；排序固定按字母序，保证书架顺序稳定。</p>
+     *
+     * @param ctx 任意 Context
+     * @return 只读的内置剧本 id 列表；读不到时返回空列表
+     */
+    private static List<String> builtinIdsFromAssets(Context ctx) {
+        List<String> cached = builtinIdsCache;
+        if (cached != null) {
+            return cached;   // 命中缓存：省掉一次 assets 目录遍历
+        }
         List<String> builtin = new ArrayList<>();
         try {
             String[] files = ctx.getAssets().list(DIR); // 列出 assets/scripts 下所有文件名
@@ -73,12 +115,35 @@ public class ScriptRepository {
             e.printStackTrace(); // assets 读取失败极少见，打日志后继续，至少能让用户剧本显示出来
         }
         Collections.sort(builtin); // 内置剧本按字母排序，保证每次打开书架顺序一致，不会"跳来跳去"
-        for (String id : builtin) {
-            if (!ids.contains(id)) { // 用户剧本已经占了同名位置，内置的就不再重复出现
-                ids.add(id);
+        builtinIdsCache = Collections.unmodifiableList(builtin);
+        return builtinIdsCache;
+    }
+
+    /**
+     * 读取并解析一个内置剧本（带缓存）。用户剧本不走这里。
+     *
+     * @param ctx 任意 Context
+     * @param id  内置剧本 id（不含 .json）
+     * @return 解析结果；文件不存在/解析失败返回 null（不缓存失败结果，下次还会重试）
+     */
+    private static Script loadBuiltin(Context ctx, String id) {
+        synchronized (builtinScriptCache) {
+            Script cached = builtinScriptCache.get(id);
+            if (cached != null) {
+                return cached;   // 命中缓存：直接复用解析好的对象（只读使用）
             }
         }
-        return ids;
+        try {
+            String json = readAsset(ctx, DIR + "/" + id + ".json"); // 内置剧本：从 APK 的 assets 里读成字符串
+            Script script = parse(json);
+            synchronized (builtinScriptCache) {
+                builtinScriptCache.put(id, script);
+            }
+            return script;
+        } catch (Exception e) {
+            e.printStackTrace(); // 文件不存在或 JSON 语法错，都属于"这本打不开"，返回 null 让上层跳过
+            return null;
+        }
     }
 
     /**
@@ -117,13 +182,7 @@ public class ScriptRepository {
         if (user != null) {
             return user;
         }
-        try {
-            String json = readAsset(ctx, DIR + "/" + id + ".json"); // 内置剧本：从 APK 的 assets 里读成字符串
-            return parse(json);
-        } catch (Exception e) {
-            e.printStackTrace(); // 文件不存在或 JSON 语法错，都属于"这本打不开"，返回 null 让上层跳过
-            return null;
-        }
+        return loadBuiltin(ctx, id);   // 内置剧本：解析结果带内存缓存（见 loadBuiltin）
     }
 
     /**
@@ -140,6 +199,11 @@ public class ScriptRepository {
      * @return 分类列表；文件缺失或格式错误时返回空列表
      */
     public static List<Category> loadCategories(Context ctx) {
+        List<Category> cachedList = categoryCache;
+        if (cachedList != null) {
+            // 返回副本：调用方可能对列表做排序/增删（虽然现在都是只读），但缓存本体不能被改
+            return new ArrayList<>(cachedList);
+        }
         List<Category> list = new ArrayList<>();
         try {
             String json = readAsset(ctx, "data/categories.json");
@@ -152,11 +216,12 @@ public class ScriptRepository {
                     c.name = o.optString("name");
                     c.desc = o.optString("desc");
                     c.glyph = o.optString("glyph", "书"); // 没写封面字就用"书"字，保证封面不空着
-                    c.color = o.optString("color", "#E4572E"); // 默认是主题橙色
+                    c.color = o.optString("color", "#E4572E"); // 默认色兜底（json 里正常都写了）
                     try {
                         c.colorInt = Color.parseColor(c.color); // 把 "#RRGGBB" 变成可以直接画的整数颜色
                     } catch (Exception ignore) {
-                        c.colorInt = 0xFFE4572E; // 颜色写错时退回默认色，不影响整页
+                        // 颜色写错时退回主题品牌色：从资源取，深色模式下自动换成更亮的番茄红
+                        c.colorInt = ctx.getColor(R.color.book_cover);
                     }
                     list.add(c);
                 }
@@ -164,7 +229,11 @@ public class ScriptRepository {
         } catch (Exception e) {
             e.printStackTrace(); // 分类文件读不到就返回空列表，书架会显示"暂无分类"，但不会崩
         }
-        return list;
+        // 只缓存成功解析出的非空列表；空列表（文件坏了）不缓存，下次进来还能重试
+        if (!list.isEmpty()) {
+            categoryCache = Collections.unmodifiableList(list);
+        }
+        return new ArrayList<>(list);
     }
 
     /**

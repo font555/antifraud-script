@@ -180,7 +180,9 @@ public class BottomTabBar extends LinearLayout {
         for (int i = 0; i < 3; i++) {
             boolean on = i == selected;
             icons[i].setActive(on);                  // 图标：品牌红 / 灰褐
-            labels[i].setTextColor(c.getColor(on ? R.color.brand : R.color.ink_hint));
+            // 千禧 millennium：深色下"选中 = 薄荷绿 on"，浅色保持原来的品牌红，视觉零变化
+            int activeColor = Ui.isNight(c) ? R.color.mil_on : R.color.brand;
+            labels[i].setTextColor(c.getColor(on ? activeColor : R.color.ink_hint));
         }
         // 选中的图标弹一下，给点击一个明确反馈
         //   只有「换了 Tab」才播，同一个 Tab 反复点不重复播，省电也省眼
@@ -233,7 +235,9 @@ public class BottomTabBar extends LinearLayout {
             int w = getWidth();
             int h = getHeight();
             // 先按选中状态定颜色，三种图标共用；后面房子里的「门」会临时改成 paper 色
-            paint.setColor(getResources().getColor(active ? R.color.brand : R.color.ink_hint));
+            // 深色（千禧）下选中用薄荷绿，浅色保持原来的品牌红
+            int onColor = Ui.isNight(getContext()) ? R.color.mil_on : R.color.brand;
+            paint.setColor(getResources().getColor(active ? onColor : R.color.ink_hint));
             float u = w / 12f;      // 像素单位
             if (kind == 0) {
                 // 房子：屋顶三角 + 主体 + 门

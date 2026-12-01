@@ -12,10 +12,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.example.antifraud.R;
-import com.example.antifraud.engine.AppLog;
 import com.example.antifraud.engine.ScriptRepository;
 import com.example.antifraud.engine.SettingsStore;
-import com.example.antifraud.engine.UserStore;
 import com.example.antifraud.model.Category;
 import com.example.antifraud.model.Script;
 
@@ -27,14 +25,14 @@ import java.util.Map;
 /**
  * 首页 Tab（底部三 Tab 的「首页」）。
  *
- * <p>整页可滚动，从上到下四块：
+ * <p>整页可滚动，从上到下三块：
  * <ol>
- *   <li>问候条：你好 + 已读几本 / 累计损失；</li>
  *   <li>真实案例轮播（{@link CarouselView}）；</li>
  *   <li>反诈书架：3 列 × 2 行共 6 本像素书，点书保留原来的翻书动画；</li>
- *   <li>反诈四步口诀。</li>
+ *   <li>反诈四步口诀（页脚）。</li>
  * </ol>
- * 读书笔记 / 今日贴士 / 剧本工坊入口已经移到「我的」页，首页不再出现。</p>
+ * 问候条/战绩条、读书笔记、今日贴士、剧本工坊入口都已移到「我的」页，首页不再出现；
+ * 已读本数与累计损失在「我的」页展示。</p>
  *
  * <p>翻书动画用 HomeTabView 自身当 root：覆盖层容器 {@code layer} 和本视图
  * 同尺寸同原点（本视图不设 padding），所以 getLocationInWindow 算出来的
@@ -48,7 +46,7 @@ import java.util.Map;
  * 写死 XML 反而更绕；而且所有尺寸能统一走 {@link #box} 跟着字号放大。</p>
  *
  * <p><b>数据从哪来：</b>分类与剧本由 {@link ScriptRepository} 从 assets 的 JSON 读（纯本地、
- * 不联网、不要权限），已读本数与累计损失由 {@link UserStore} 读 SharedPreferences。</p>
+ * 不联网、不要权限），所有数据只在本地 SharedPreferences 里，页面本身不再展示问候条。</p>
  */
 public class HomeTabView extends LinearLayout {
 
@@ -86,16 +84,8 @@ public class HomeTabView extends LinearLayout {
 
     /** 首页顶部那张「真实案例」轮播（第 2 块内容），生命周期里负责 start/stop 自动播放 */
     private CarouselView carousel;
-    /** 顶部问候条卡片。注意：当前版本首页已不再创建它，字段只是为了兼容旧引导代码而保留 */
-    private LinearLayout headerCard;
     /** 书架的外层竖排容器（每行书 + 一块木隔板都往里加），新手引导要拿它做高亮目标 */
     private LinearLayout shelfBox;
-    /** 问候语「你好，昵称」；当前版本可能是 null（问候条已移除，方法内都有判空） */
-    private TextView tvHello;
-    /** 「已读 N 本」；同上，当前版本可能为 null */
-    private TextView tvReads;
-    /** 「损失 ¥X」；同上，当前版本可能为 null */
-    private TextView tvLoss;
 
     /** 翻书动画进行中：禁止再次点击书本（也用来判断动画途中是否被切走） */
     private boolean opening;
@@ -222,16 +212,10 @@ public class HomeTabView extends LinearLayout {
     /** 数据变化后（通关 / 清档 / 导入剧本）由 MainActivity 调：只刷文字，不重播动画 */
     public void refresh() {
         loadData();          // 重新读一遍 assets 里的分类 + 剧本（可能刚导入过新剧本）
-        updateHeader();      // 问候条上的「已读 / 损失」（当前版本可能没有顶部条，内部会判空返回）
         updateBookCounts();  // 每本书下面那行「N 个剧本」
     }
 
     // ---------------- 给新手引导提供可高亮的 View ----------------
-
-    /** 顶部问候条（MainActivity 的引导第 1 步） */
-    public View headerView() {
-        return null;   // 顶部问候条已删除
-    }
 
     /** 真实案例轮播（引导第 2 步）：返回 null 时引导会自动跳过这一步 */
     public View carouselView() {
@@ -252,73 +236,6 @@ public class HomeTabView extends LinearLayout {
         categories.addAll(ScriptRepository.loadCategories(activity));   // 6 个骗局分类
         scripts.clear();
         scripts.addAll(ScriptRepository.loadAll(activity));             // 内置剧本 + 用户自己写的
-    }
-
-    // ---------------- ① 顶部问候条 ----------------
-
-    /**
-     * 搭顶部问候条卡片：左侧「你好，昵称」+ 副标题，右侧「已读 N 本」+「损失 ¥X」。
-     *
-     * <p>注意这是**旧版首页**的布局，当前版本构造函数里没有再调用它，
-     * 保留代码是为了以后想恢复问候条时可以直接接上。</p>
-     */
-    private void buildHeader() {
-        LinearLayout card = Ui.card(activity, 12, 0);   // 统一卡片样式：12dp 圆角、无边框
-        headerCard = card;
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) card.getLayoutParams();
-        lp.topMargin = Ui.dp(activity, 8);
-        lp.bottomMargin = Ui.dp(activity, 12);
-
-        // 左侧：你好，昵称
-        LinearLayout left = new LinearLayout(activity);
-        left.setOrientation(LinearLayout.VERTICAL);
-        tvHello = Ui.text(activity, "", 18, R.color.ink);
-        tvHello.setMaxLines(1);
-        tvHello.setEllipsize(TextUtils.TruncateAt.END);   // 昵称很长也不撑破卡片
-        left.addView(tvHello);
-        TextView tagline = Ui.text(activity, "反诈书库 · 本地存档", 10, R.color.ink_hint);
-        tagline.setPadding(0, Ui.dp(activity, 5), 0, 0);
-        left.addView(tagline);
-        // weight=1：左侧吃掉所有剩余宽度，把右侧数字顶到最右边
-        card.addView(left, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        // 右侧：已读 N 本 / 损失 ¥X
-        LinearLayout right = new LinearLayout(activity);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setGravity(Gravity.END);
-        tvReads = Ui.text(activity, "", 12, R.color.ink_secondary);
-        tvReads.setGravity(Gravity.END);
-        right.addView(tvReads);
-        tvLoss = Ui.text(activity, "", 13, R.color.warn_red);   // 损失用警示红，视觉上更扎眼
-        tvLoss.setGravity(Gravity.END);
-        tvLoss.setPadding(0, Ui.dp(activity, 5), 0, 0);
-        right.addView(tvLoss);
-        card.addView(right, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        content.addView(card);
-        updateHeader();
-    }
-
-    /**
-     * 把 UserStore 里的昵称 / 已读本数 / 累计损失写进问候条。
-     * 三个 TextView 都没被创建（新版首页删掉了问候条）时直接返回。
-     */
-    private void updateHeader() {
-        if (tvHello == null || tvReads == null || tvLoss == null) {
-            return;   // 顶部条已移除
-        }
-        if (tvHello == null) {
-            return;
-        }
-        tvHello.setText("你好，" + UserStore.nickname(activity));
-        tvReads.setText("已读 " + UserStore.plays(activity) + " 本");
-        tvLoss.setText("损失 ¥" + Ui.money(UserStore.totalLoss(activity)));
-        AppLog.i("HOME", "首页刷新：已读 " + UserStore.plays(activity)
-                + " 本，累计损失 " + UserStore.totalLoss(activity));
     }
 
     // ---------------- ② 真实案例轮播 ----------------
@@ -373,9 +290,34 @@ public class HomeTabView extends LinearLayout {
      * 一点呼吸空间，见 {@link #buildBook}。</p>
      */
     private void buildShelf() {
+        // 标题行：左边「反诈书架」、中间弹簧把右侧按钮顶到最右、右边是太阳/月亮主题切换按钮。
+        // 按钮放在内容流里（paper 背景上），不再浮在轮播图上，和页面是一体的；
+        // 左侧标题的上下留白改由这一行统一加，视觉位置与改造前一致。
+        LinearLayout titleRow = new LinearLayout(activity);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.setPadding(0, SettingsStore.scaleBox(activity, Ui.dp(activity, 14)), 0, 0);
+
         TextView title = Ui.text(activity, "反诈书架", 22, R.color.ink);
-        title.setPadding(0, SettingsStore.scaleBox(activity, Ui.dp(activity, 14)), 0, 0);
-        content.addView(title);
+        titleRow.addView(title);
+
+        // weight=1 的空 View：吃掉中间剩余宽度，把按钮推到最右（和顶部标题同一行）
+        View spacer = new View(activity);
+        titleRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        // 主题切换按钮：约 38dp（按字号放大封顶 1.4 倍），和标题行垂直居中对齐
+        ThemeToggleView themeToggle = new ThemeToggleView(activity);
+        themeToggle.setOnToggleListener(new ThemeToggleView.OnToggleListener() {
+            @Override
+            public void onToggle(float centerX, float centerY) {
+                // 太阳/月亮图标动画播完 → 从按钮位置向外做圆形扩散切主题
+                host.toggleTheme(centerX, centerY);
+            }
+        });
+        int toggleSize = ThemeToggleView.sizePx(activity, 38);
+        titleRow.addView(themeToggle, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+
+        content.addView(titleRow);
 
         TextView sub = Ui.text(activity, "点开一本书，走进一个真实的骗局", 11, R.color.ink_hint);
         // 小字在「超大」档会折成两行，上下留白跟着字体一起放大，避免贴住标题
@@ -452,7 +394,7 @@ public class HomeTabView extends LinearLayout {
 
         // 像素书封面：颜色 / 书名 / 封面上的大字都由 Category 提供
         final PixelBookView cover = new PixelBookView(activity);
-        cover.setBook(cat.colorInt, cat.name, cat.glyph);
+        cover.setBook(Ui.accent(activity, cat.colorInt), cat.name, cat.glyph);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.bottomMargin = box(2, 1.6f);
@@ -636,7 +578,7 @@ public class HomeTabView extends LinearLayout {
         inPageName.setPadding(0, Ui.dp(activity, 6), 0, 0);
         page.addView(inPageName);
         View inPageLine = new View(activity);   // 一条 1dp 的分隔线，模拟"标题下划线"
-        inPageLine.setBackgroundColor(activity.getColor(R.color.paper_dark));
+        inPageLine.setBackgroundColor(activity.getColor(R.color.divider));
         LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(activity, 1)));
         inLp.topMargin = Ui.dp(activity, 8);
@@ -648,7 +590,7 @@ public class HomeTabView extends LinearLayout {
         // 舞台上的封面：绕书脊（左边缘）掀开
         // pivot 设在左边缘中点 = 书脊位置，rotateY 时就像真的从书脊那根轴翻过去
         final PixelBookView cov = new PixelBookView(activity);
-        cov.setBook(cat.colorInt, cat.name, cat.glyph);
+        cov.setBook(Ui.accent(activity, cat.colorInt), cat.name, cat.glyph);
         cov.setPivotX(0f);
         cov.setPivotY(h / 2f);
         cov.setCameraDistance(cam);
@@ -822,7 +764,7 @@ public class HomeTabView extends LinearLayout {
         head.addView(Ui.text(activity, "反诈口诀 · 8 个字", 13, R.color.brand));
         View spacer = new View(activity);
         head.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        head.addView(Ui.text(activity, "点开看解释 →", 9, R.color.brand_deep));
+        head.addView(Ui.text(activity, "点开看解释 →", 9, R.color.brand_text));
         card.addView(head);
 
         // 8 句口诀拆成两行，每行 4 句，句与句之间用「 · 」隔开

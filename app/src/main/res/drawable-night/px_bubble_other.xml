@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    千禧 millennium 对方气泡：mil-panel 面 + 2dp 黑边（平面面板，不加键厚）。
+    文字 ink #EBE4D2，对比 9.45:1。浅色模式继续用原 px_bubble_other。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mil_panel"/>
+            <stroke android:width="2dp" android:color="@color/mil_line"/>
+        </shape>
+    </item>
+    <item android:height="2dp" android:gravity="top" android:left="4dp" android:right="4dp" android:top="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+</layer-list>

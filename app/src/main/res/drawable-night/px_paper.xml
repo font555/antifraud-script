@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    千禧 millennium 整页纸面 / 内页：机壳底（mil-shell）+ 2dp 黑边 + 左上 2dp 高光。
+    不做投影（整页不需要浮起来）。浅色模式继续用原 px_paper。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mil_shell"/>
+            <stroke android:width="2dp" android:color="@color/mil_line"/>
+        </shape>
+    </item>
+    <item android:height="2dp" android:gravity="top" android:left="4dp" android:right="4dp" android:top="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+    <item android:width="2dp" android:gravity="left" android:left="4dp" android:top="6dp" android:bottom="6dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+</layer-list>

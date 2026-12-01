@@ -442,8 +442,8 @@ public class ScriptsTabView extends FrameLayout {
         if (chip == null) {
             return;
         }
-        chip.setBackgroundResource(selected ? R.drawable.px_button : R.drawable.px_option);
-        chip.setTextColor(activity.getColor(selected ? R.color.white : R.color.ink));
+        chip.setBackgroundResource(Ui.selectable(activity, selected));
+        chip.setTextColor(activity.getColor(selected ? R.color.on_brand : R.color.ink));
     }
 
     /**
@@ -457,7 +457,7 @@ public class ScriptsTabView extends FrameLayout {
         plus.setText("＋");
         plus.setTextSize(20);
         plus.setGravity(Gravity.CENTER);
-        plus.setTextColor(activity.getColor(R.color.white));
+        plus.setTextColor(activity.getColor(R.color.on_brand));
         plus.setContentDescription("新建或导入剧本");       // 无障碍读屏用
         plus.setBackground(roundButton(activity.getColor(R.color.brand)));
         plus.setOnClickListener(new View.OnClickListener() {
@@ -482,10 +482,19 @@ public class ScriptsTabView extends FrameLayout {
         return plus;
     }
 
-    /** 圆形像素按钮背景：直角描边 + 实心圆 */
+    /**
+     * 加号按钮背景：浅色 = 原来的圆形描边按钮；深色 = 千禧键帽（直角 + 2dp 黑边 + 实心暖橙）。
+     *
+     * <p>千禧 millennium 全 App 圆角为 0，所以深色下把 FAB 从"正圆"改成"方键"；
+     * 浅色模式保持原来的圆形，视觉零变化。</p>
+     */
     private GradientDrawable roundButton(int color) {
         GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);      // 正圆
+        if (Ui.isNight(activity)) {
+            gd.setShape(GradientDrawable.RECTANGLE);   // 深色：千禧方键，0 圆角
+        } else {
+            gd.setShape(GradientDrawable.OVAL);        // 浅色：原样的正圆
+        }
         gd.setColor(color);
         gd.setStroke(Ui.dp(activity, 2), activity.getColor(R.color.border_dark));
         return gd;
@@ -688,7 +697,9 @@ public class ScriptsTabView extends FrameLayout {
 
         // 只有玩家自己写的剧本才加「我写的」标签，内置剧本不加
         if (ScriptStore.isUserScript(activity, s.id)) {
-            TextView tag = Ui.text(activity, "我写的", 10, R.color.brand);
+            // 深色下用更亮的 brand_text 压在 brand_soft 暗底上（浅色保持原来的 brand，视觉不变）
+            TextView tag = Ui.text(activity, "我写的", 10,
+                    Ui.isNight(activity) ? R.color.brand_text : R.color.brand);
             tag.setSingleLine(true);
             tag.setPadding(SettingsStore.scaleBox(activity, Ui.dp(activity, 6)),
                     SettingsStore.scaleBox(activity, Ui.dp(activity, 2)),
@@ -697,7 +708,11 @@ public class ScriptsTabView extends FrameLayout {
             // 浅品牌色圆角小底（3dp 圆角，比卡片边框柔和一点）
             GradientDrawable tagBg = new GradientDrawable();
             tagBg.setColor(activity.getColor(R.color.brand_soft));
-            tagBg.setCornerRadius(Ui.dp(activity, 3));
+            if (Ui.isNight(activity)) {
+                tagBg.setCornerRadius(0);            // 千禧：深色下圆角为 0
+            } else {
+                tagBg.setCornerRadius(Ui.dp(activity, 3));   // 浅色：保持原 3dp 圆角
+            }
             tag.setBackground(tagBg);
             LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -746,11 +761,11 @@ public class ScriptsTabView extends FrameLayout {
      * 分类对应的颜色（卡片左侧色条用）。
      *
      * @param categoryId 分类 id
-     * @return 分类色；查不到时退回品牌红
+     * @return 分类色（深色模式已提亮）；查不到时退回品牌红
      */
     private int categoryColor(String categoryId) {
         Category c = categoryById.get(categoryId);
-        return c == null ? activity.getColor(R.color.brand) : c.colorInt;
+        return c == null ? activity.getColor(R.color.brand) : Ui.accent(activity, c.colorInt);
     }
 
     /**
@@ -789,7 +804,8 @@ public class ScriptsTabView extends FrameLayout {
         dlg.meta("剧本会保存在这台手机上，随时可以再编辑或导出。");
 
         // 三个入口各配一个主题色圆点：橙（新建）/ 蓝（模板）/ 绿（导入）
-        dlg.item(0xFFE4572E, "新建空白剧本",
+        // 深色模式下 Ui.accent 会把这三个色提亮，避免在暖炭木底上发闷
+        dlg.item(Ui.accent(activity, 0xFFE4572E), "新建空白剧本",
                 "从一句开场话术开始，自己写剧情和选项",
                 new PixelDialog.OnAction() {
                     @Override
@@ -797,7 +813,7 @@ public class ScriptsTabView extends FrameLayout {
                         createBlank();
                     }
                 }, 0);
-        dlg.item(0xFF3F7FA6, "套模板新建",
+        dlg.item(Ui.accent(activity, 0xFF3F7FA6), "套模板新建",
                 "选一个骗局类型，自动生成能玩的骨架",
                 new PixelDialog.OnAction() {
                     @Override
@@ -805,7 +821,7 @@ public class ScriptsTabView extends FrameLayout {
                         chooseTemplate();
                     }
                 }, 1);
-        dlg.item(0xFF4E7B3A, "导入剧本文件",
+        dlg.item(Ui.accent(activity, 0xFF4E7B3A), "导入剧本文件",
                 "打开同学发来的 .json 剧本文件",
                 new PixelDialog.OnAction() {
                     @Override
@@ -831,11 +847,12 @@ public class ScriptsTabView extends FrameLayout {
         final PixelDialog dlg = PixelDialog.create(activity);
         dlg.title("选一个剧本分类");
         dlg.meta("模板会按这个分类写好开场台词，你只需要往里填内容。");
-        // 六个强调色循环使用，分类多于 6 个时从头再来一遍
+        // 六个强调色循环使用，分类多于 6 个时从头再来一遍；
+        // 深色模式下统一由 Ui.accent 提亮，和分类封面用同一套映射
         int[] accents = {0xFFC0392B, 0xFFD98C1F, 0xFF3F7FA6, 0xFF6B4C8A, 0xFF4E7B3A, 0xFF3C7A89};
         for (int i = 0; i < categories.size(); i++) {
             final Category cat = categories.get(i);
-            dlg.item(accents[i % accents.length], cat.name, cat.desc,
+            dlg.item(Ui.accent(activity, accents[i % accents.length]), cat.name, cat.desc,
                     new PixelDialog.OnAction() {
                         @Override
                         public void onAction(int index) {
@@ -1084,7 +1101,7 @@ public class ScriptsTabView extends FrameLayout {
 
             // 加号
             plusPaint.setStyle(Paint.Style.FILL);
-            plusPaint.setColor(c.getColor(R.color.white));
+            plusPaint.setColor(c.getColor(R.color.on_brand));
 
             armLengthPx = Ui.dp(c, 10);
             armThicknessPx = Ui.dp(c, 2);

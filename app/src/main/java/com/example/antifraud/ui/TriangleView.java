@@ -7,6 +7,8 @@ import android.graphics.Path;
 import android.util.AttributeSet;
 import android.view.View;
 
+import com.example.antifraud.R;
+
 /**
  * 一个像素风的小三角箭头，用于「展开 / 收起」。
  *
@@ -27,25 +29,31 @@ public class TriangleView extends View {
     private final Paint paint = new Paint();
     /** 箭头朝向：true 朝下（表示「点我可以展开」），false 朝上（表示「点我收起」） */
     private boolean pointDown = true;
-    /** 箭头颜色：默认一个偏紫的深色（和复盘页的强调色一致），可由调用方覆盖 */
-    private int color = 0xFF6B4C8A;
+    /** 箭头颜色：默认主题里的梅子紫（和复盘页的强调色一致），可由调用方覆盖 */
+    private int color;
 
     /** 代码里 new 出来的构造器 */
     public TriangleView(Context c) {
         super(c);
-        init();
+        init(c);
     }
 
     /** XML 里声明的构造器 */
     public TriangleView(Context c, AttributeSet a) {
         super(c, a);
-        init();
+        init(c);
     }
 
-    /** 统一初始化画笔：实心、不抗锯齿（像素风要硬边） */
-    private void init() {
+    /**
+     * 统一初始化画笔：实心、不抗锯齿（像素风要硬边），默认颜色取主题里的梅子紫。
+     *
+     * @param c 控件 Context，用来从当前主题（浅色/深色）拿默认箭头色
+     */
+    private void init(Context c) {
         paint.setStyle(Paint.Style.FILL);
         paint.setAntiAlias(false);
+        // 默认色也走资源：深色模式下 plum 会自动换成更亮的版本
+        color = c.getColor(R.color.plum);
     }
 
     /** true = 三角形朝下（表示"点击展开"），false = 朝上（表示"点击收起"） */

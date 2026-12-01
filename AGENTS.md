@@ -13,12 +13,14 @@
 2. 小步提交，commit message 用 `feat:` / `fix:` / `docs:` / `chore:` 开头。
 3. 提交前必须能编译（`assembleDebug` 通过）。
 4. 任何"看起来能跑"的结论，都要有一次真机或模拟器的实际验证。
+5. 材料里的数字只认 `python3 tools/gen_stats.py` 的口径；改完文档跑一次 `--check`，加/改剧本后跑 `python3 tools/gen_sources.py` 重新生成 `docs/sources.md`。
+6. 图片、字体、压缩包等二进制文件提交前确认文件头正常：`gen_stats.py --check` 会检查魔数，`--fix-binaries` 可还原被误存成 base64 文本的文件（v6.1 公开仓库曾坏过 43 个）。
 
 ## 三、本项目围栏（不可违反）
 
 ### 代码
 - 只做 **Android 原生 Java**，不引 Kotlin、不引第三方库（现在依赖是 0，保持它）。
-- Java 类总数 ≤ 12 个，单文件 ≤ 200 行。加类要说明理由。
+- Java 类规模（v6.1）：44 个类 / 约 1.35 万行。新增类必须在提交说明里写理由；单文件建议不超过 400 行，改动超过 500 行的文件（ChatActivity / ScriptsTabView / CarouselView 等）时，优先抽方法或拆分，不要继续加长。
 - 不联网、不申请权限、不收集任何个人信息。
 - 每次改完跑一次 `assembleDebug`；改剧本不用动 Java。
 

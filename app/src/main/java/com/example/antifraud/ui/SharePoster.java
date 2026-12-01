@@ -135,13 +135,17 @@ public final class SharePoster {
     private static void draw(Context context, Bitmap bitmap, Script script,
                              List<PathRecorder.Step> steps, int totalLoss, String title) {
         Canvas canvas = new Canvas(bitmap);
+        // 分享海报固定用浅色羊皮纸：海报会被发到聊天里、也可能被打印，
+        // 浅底黑字在别人的深色聊天背景里也看得清，所以这里强制浅色 Context 取色，
+        // 不跟随 App 的深色模式（有意为之，见 DARK-MODE-IMPL.md）。
+        Context poster = Ui.lightContext(context);
         // 先把配色一次性取出来，后面各段直接引用，避免反复查资源
-        int paper = context.getColor(R.color.paper);          // 羊皮纸底色
-        int card = context.getColor(R.color.card);            // 卡片白
-        int ink = context.getColor(R.color.ink);              // 主文字色
-        int brand = context.getColor(R.color.brand);          // 主题色（强调、标题）
-        int warn = context.getColor(R.color.warn_red);        // 警示红（损失金额）
-        int border = context.getColor(R.color.border_dark);   // 深色描边
+        int paper = poster.getColor(R.color.paper);           // 羊皮纸底色
+        int card = poster.getColor(R.color.card);             // 卡片白
+        int ink = poster.getColor(R.color.ink);               // 主文字色
+        int brand = poster.getColor(R.color.brand);           // 主题色（强调、标题）
+        int warn = poster.getColor(R.color.warn_red);         // 警示红（损失金额）
+        int border = poster.getColor(R.color.border_dark);    // 深色描边
         Paint fill = new Paint();
         fill.setStyle(Paint.Style.FILL);          // 实心填充
         fill.setAntiAlias(false);                 // 关抗锯齿，保持像素硬边
@@ -199,7 +203,7 @@ public final class SharePoster {
             // 每张卡 142 高 + 16 间距 = 158，先算出总高，再算起始 y，视觉才平衡
             int cardsTop = 668 + (458 - picks.size() * 158 + 16) / 2;
             for (int i = 0; i < picks.size(); i++) {
-                drawStep(context, canvas, fill, stroke, text, picks.get(i), cardsTop + i * 158);
+                drawStep(poster, canvas, fill, stroke, text, picks.get(i), cardsTop + i * 158);
             }
         }
 

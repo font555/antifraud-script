@@ -1,14 +1,18 @@
 package com.example.antifraud.ui;
 
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
 import com.example.antifraud.engine.AppLog;
 import com.example.antifraud.engine.ScriptStore;
 import com.example.antifraud.engine.SettingsStore;
@@ -17,6 +21,7 @@ import com.example.antifraud.model.Script;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.List;
 
 /**
  * 主界面：底部三个 Tab（首页 / 剧本 / 我的）。
@@ -62,6 +67,18 @@ public class MainActivity extends BaseActivity implements TabHost {
 
     /** 系统文件选择器的请求码：onActivityResult 靠它认出「这是导入剧本回来的」 */
     private static final int REQ_IMPORT = 2001;
+    /** onSaveInstanceState 里存当前 Tab 下标的键（切主题重建后回到原来那页，不跳回首页） */
+    private static final String STATE_TAB = "current_tab";
+    /**
+     * 本次 Activity 创建是否要跳过 Tab 的淡入动画。
+     *
+     * <p>切主题的圆形扩散期间，新页面必须<b>立刻完整渲染</b>在旧快照下面；
+     * 如果 Tab 还在播 180ms 淡入，扩散圆里会先露出半透明/空白内容，看起来像闪一下。
+     * 所以检测到"有待播放的圆形扩散"时，这一次首屏不做淡入、直接显示完整页面。</p>
+     */
+    private boolean skipNextTabFade;
+    /** recreate 前暂存当前 Tab：个别 ROM 的 recreate 不回调 onSaveInstanceState 时兜底 */
+    private static int pendingTab = -1;
 
     /** 三个页面的公共容器（布局里的 FrameLayout），同一时刻只装一个页面 */
     private FrameLayout container;
@@ -91,6 +108,9 @@ public class MainActivity extends BaseActivity implements TabHost {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         Ui.insetContent(this);   // 适配刘海屏 / 状态栏，把内容顶到安全区内
+        // 先判断这一次是不是"点按钮切主题"触发的重建（showPendingThemeReveal 会消费掉 pending）
+        skipNextTabFade = ThemeTransition.isPending();
+        showPendingThemeReveal();   // 如果上一步是"点按钮切主题"，把旧截图挂上做圆形扩散过渡
 
         container = findViewById(R.id.tab_container);
         tabBar = findViewById(R.id.tab_bar);
@@ -109,11 +129,68 @@ public class MainActivity extends BaseActivity implements TabHost {
         if (!UserStore.isRegistered(this)) {
             startActivity(new Intent(this, RegisterActivity.class));
         }
-        // 三个页面都先建好：新手引导要能高亮"剧本页的加号""我的页的设置"，不能等到点开才有
-        tabView(0);
-        tabView(1);
-        tabView(2);
-        showTab(0);   // 默认停在首页
+        // 默认停在首页；如果是「切主题 / 旋转屏幕」触发的重建，回到重建前那一页
+        int startTab = 0;
+        if (savedInstanceState != null) {
+            startTab = savedInstanceState.getInt(STATE_TAB, 0);
+        } else if (pendingTab >= 0) {
+            startTab = pendingTab;
+        }
+        pendingTab = -1;
+        startTab = Math.max(0, Math.min(2, startTab));   // 越界兜底，防止坏数据把页面切没
+
+        // 首帧加速（主题切换零延时的关键一步）：只先建"要显示的那个 Tab"，
+        // 其余两个页面各自要读/解析剧本 JSON，放到首帧之后再懒预建（见 prebuildOtherTabs）。
+        // 这样新 Activity 的首帧 = 旧快照 + 新页面骨架，圆形扩散能尽早开始。
+        showTab(startTab);
+        container.postDelayed(prebuildOtherTabs, PREBUILD_TABS_DELAY_MS);
+    }
+
+    /**
+     * 首帧之后懒预建另外两个 Tab 的延迟（毫秒）。
+     *
+     * <p>取 600ms 是为了避开主题切换的 400ms 圆形扩散：预建两个页面要做布局/绘制，
+     * 放在扩散动画播放期间会掉帧，所以等过渡播完再预建。用户若在这之前切 Tab，
+     * {@link #tabView(int)} 会按需同步创建，功能不受影响。</p>
+     */
+    private static final long PREBUILD_TABS_DELAY_MS = 600L;
+
+    /**
+     * 首帧之后预建当前没显示的两个 Tab（只建实例缓存，不切页）。
+     *
+     * <p>为什么放到首帧后：三个 Tab 的构造函数都会读数据（首页读分类/剧本并画书架），
+     * 主题切换 recreate 时如果 onCreate 里全建完，新页面首帧会被拖慢几百毫秒，
+     * 圆形扩散就开始得晚。延迟 40ms 让首帧（旧快照 + 当前 Tab）先出来。
+     * 新手引导/切 Tab 仍走 {@link #tabView(int)} 按需创建，行为不变。</p>
+     */
+    private final Runnable prebuildOtherTabs = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            long t0 = SystemClock.uptimeMillis();
+            try {
+                for (int i = 0; i < 3; i++) {
+                    if (i != currentTab) {
+                        tabView(i);   // 懒加载入口：已创建过的直接复用
+                    }
+                }
+                AppLog.i("MAIN", "预建其余 Tab 耗时 " + (SystemClock.uptimeMillis() - t0) + "ms");
+            } catch (Exception e) {
+                // 预建失败不能影响当前页面：记日志，等用户真正切过去时再按需创建
+                AppLog.e("MAIN", "预建其余 Tab 失败", e);
+            }
+        }
+    };
+
+    /**
+     * 保存当前 Tab：切主题/旋转屏幕会重建 Activity，不保存的话会跳回首页。
+     */
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_TAB, currentTab);
     }
 
     // ---------------- Tab 管理 ----------------
@@ -156,12 +233,22 @@ public class MainActivity extends BaseActivity implements TabHost {
         if (v.getParent() instanceof ViewGroup) {
             ((ViewGroup) v.getParent()).removeView(v);   // 保险：万一还挂在别处，先摘干净
         }
-        // 切 Tab 时淡入 + 轻微上浮，避免页面“闪”一下直接换掉
-        v.setAlpha(0f);
-        v.setTranslationY(Ui.dp(this, 10));
+        // 切 Tab 时淡入 + 轻微上浮，避免页面“闪”一下直接换掉。
+        // 例外：主题切换的圆形扩散重建时，首屏必须立刻完整可见（否则扩散圆里会露出半透明内容）。
+        boolean skipFade = skipNextTabFade;
+        skipNextTabFade = false;
+        if (skipFade) {
+            v.setAlpha(1f);
+            v.setTranslationY(0f);
+        } else {
+            v.setAlpha(0f);
+            v.setTranslationY(Ui.dp(this, 10));
+        }
         container.addView(v, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        v.animate().alpha(1f).translationY(0f).setDuration(180).start();
+        if (!skipFade) {
+            v.animate().alpha(1f).translationY(0f).setDuration(180).start();
+        }
         tabBar.setSelected(index);   // 底部导航的高亮块跟着走
         refreshCurrent();
     }
@@ -224,6 +311,24 @@ public class MainActivity extends BaseActivity implements TabHost {
             mineView.refresh();
         }
         maybeShowGuide();
+        // 成就弹窗统一出口：来源页复制、工坊保存、设置改动、主题切换等页面解锁的成就
+        // 都排在这个队列里，回到首页后统一播放（复盘页自己的结算弹窗在 ReviewActivity 里弹）。
+        drainAchievements();
+    }
+
+    /**
+     * 取走当前待弹窗的成就 id 并交给 {@link AchievementUnlockPresenter} 依次播放。
+     *
+     * <p>这是首页的「统一弹窗出口」：不在复盘结算流程里的解锁（来源页复制、工坊保存/导入导出、
+     * 设置改动、主题切换、新手引导完成）都先进引擎的 pending 队列，回到这里统一弹。
+     * {@link AchievementEngine#drainPendingUnlocks} 取走即清空，所以多次 onResume 不会重复弹；
+     * 同一成就的重复解锁在引擎里就被唯一性挡住了。</p>
+     */
+    private void drainAchievements() {
+        List<String> ids = AchievementEngine.drainPendingUnlocks(this);
+        if (!ids.isEmpty()) {
+            AchievementUnlockPresenter.show(this, ids);
+        }
     }
 
     /** 离开前台：把引导收掉，并明确标记成"没看完"，下次回来还要再显示 */
@@ -300,6 +405,100 @@ public class MainActivity extends BaseActivity implements TabHost {
         i.addCategory(Intent.CATEGORY_OPENABLE);   // 只让选"能打开的文件"，不会选到文件夹
         i.setType("*/*");                          // 不限定 MIME：JSON 在各机型上类型不统一，干脆放开
         startActivityForResult(i, REQ_IMPORT);
+    }
+
+    /**
+     * 切换浅色 / 深色主题（首页书架标题行 / 我的页个人卡上的太阳月亮按钮调用）。
+     *
+     * <p>目标模式：当前是深色就切浅色；否则切深色（「跟随系统」下按当前实际外观判断）。</p>
+     *
+     * <p><b>圆形扩散过渡：</b>在 recreate 之前把当前页面（decor）画进一张 Bitmap 快照，
+     * 连同按钮圆心一起存进 {@link ThemeTransition}；新页面 onCreate 时由
+     * {@link #showPendingThemeReveal()} 取出来盖在最上层，做"新主题从按钮位置晕开"的动画。
+     * 这样 recreate 的硬切被旧截图盖住，用户不会看到闪屏/突变。</p>
+     *
+     * <p>任何一步失败（快照 OOM、拿不到尺寸）都退化为普通 recreate，功能不受影响。</p>
+     *
+     * @param centerX 按钮中心 x（窗口坐标 = decor 坐标，用于圆形扩散圆心）
+     * @param centerY 按钮中心 y
+     */
+    @Override
+    public void toggleTheme(float centerX, float centerY) {
+        if (isFinishing() || isDestroyed()) {
+            return;   // 页面正在关闭/已销毁，忽略迟到的动画回调，避免在已销毁页面上 recreate
+        }
+        // 点击起点：快照 + recreate + 首帧 + 扩散开始的耗时都以它为基准打点
+        long startUptime = SystemClock.uptimeMillis();
+        // 成就埋点：点主题按钮 = 切换一次深色/浅色，「护眼模式」成就的触发点。
+        // 这里记的是"用户主动切了一次"；实际是否解锁由引擎内部评估，重复切换不会重复解锁。
+        AchievementEngine.countThemeSwitch(this);
+        // 1) 先给旧页面拍一张整屏快照（必须在 setThemeMode/recreate 之前拍，拍的是旧主题）
+        Bitmap snapshot = captureWindowSnapshot();
+        if (snapshot != null) {
+            ThemeTransition.put(snapshot, centerX, centerY, startUptime);
+        } else {
+            ThemeTransition.clear();   // 拍不到就普通 recreate，不留半截状态
+        }
+        // 2) 切主题 + 重建
+        boolean night = SettingsStore.isNight(this);
+        SettingsStore.setThemeMode(this, night ? SettingsStore.THEME_LIGHT : SettingsStore.THEME_DARK);
+        SettingsStore.changed = false;   // 自己马上重建，不让 onResume 再重建一次
+        pendingTab = currentTab;         // 重建后回到当前页面（在首页点就回首页、在我的页点就回我的）
+        overridePendingTransition(0, 0); // 关掉默认的页面转场，过渡交给圆形扩散
+        recreate();
+    }
+
+    /**
+     * 把当前窗口（decorView）画进一张整屏 Bitmap，供主题切换的圆形扩散过渡使用。
+     *
+     * <p>为什么画 decor 而不是只画内容：状态栏/导航栏区域也要一起被"擦开"，画整窗最完整。
+     * 先铺一层窗口底色（paper），保证边到边/透明区域不会出现黑块。</p>
+     *
+     * @return 整屏快照；尺寸为 0、OOM 或任何异常时返回 null（调用方退化为普通 recreate）
+     */
+    private Bitmap captureWindowSnapshot() {
+        try {
+            View decor = getWindow() == null ? null : getWindow().getDecorView();
+            if (decor == null) {
+                return null;
+            }
+            int w = decor.getWidth();
+            int h = decor.getHeight();
+            if (w <= 0 || h <= 0) {
+                return null;   // 还没布局完（极少见），拍不了就不拍
+            }
+            long t0 = SystemClock.uptimeMillis();
+            Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            canvas.drawColor(getColor(R.color.paper));   // 先铺页面底色，避免透明区域在截图里发黑
+            decor.draw(canvas);                          // 再把真实界面画上去
+            AppLog.i("THEME", "快照完成 " + (SystemClock.uptimeMillis() - t0) + "ms (" + w + "x" + h + ")");
+            return bitmap;
+        } catch (OutOfMemoryError oom) {
+            AppLog.e("MAIN", "主题切换快照 OOM，退化为普通重建", new RuntimeException(oom));
+            return null;
+        } catch (Exception e) {
+            AppLog.e("MAIN", "主题切换快照失败，退化为普通重建", e);
+            return null;
+        }
+    }
+
+    /**
+     * 消费上一次主题切换留下的旧主题快照：挂一层 {@link ThemeRevealView} 做圆形扩散。
+     * 没有待播放的过渡（普通启动/旋转/字号切换）时什么都不做。
+     */
+    private void showPendingThemeReveal() {
+        if (!ThemeTransition.isPending()) {
+            return;
+        }
+        float cx = ThemeTransition.getCenterX();
+        float cy = ThemeTransition.getCenterY();
+        Bitmap snapshot = ThemeTransition.takeSnapshot();
+        if (snapshot == null) {
+            return;
+        }
+        ThemeRevealView.show(this, snapshot, cx, cy);
+        AppLog.i("THEME", "圆形扩散 overlay 已挂载（等待首帧布局）");
     }
 
     /** 打开字体与字号设置页 */
@@ -393,6 +592,10 @@ public class MainActivity extends BaseActivity implements TabHost {
             } else {
                 toast("已导入：" + s.title);
                 AppLog.i("MAIN", "导入剧本 " + s.id);
+                // 成就埋点：导入成功算一次文件搬运（transfer_1 的语义是「导入或导出一次剧本文件」）。
+                // 契约 §3 只点名了工坊的导入/导出，但剧本 Tab 加号菜单的「导入剧本文件」走的也是这里，
+                // 不在主路径补记的话，正常用户基本碰不到这个成就。
+                AchievementEngine.countTransfer(this);
                 onDataChanged();   // 立刻刷新三个页面，新剧本马上出现在列表里
             }
         } catch (Exception e) {
@@ -481,6 +684,9 @@ public class MainActivity extends BaseActivity implements TabHost {
                 // 只有"看完"或"主动跳过"才记录；被打断下次还会显示
                 if (completed) {
                     SettingsStore.setGuideDone(MainActivity.this);
+                    // 成就埋点：引导完成 = 「新手毕业」。直接 drain 一次，当场弹，
+                    // 不用等下一次 onResume（用户可能一直停在首页）。
+                    drainAchievements();
                 }
                 guideShowing = false;
                 guide = null;

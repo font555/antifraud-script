@@ -28,10 +28,10 @@ android {
 
         // 版本号：每次要覆盖安装新包就把它 +1（60 -> 61）。
         // 用户看不到它，只用于系统判断新旧。
-        versionCode 61
+        versionCode 62
 
         // 版本名：显示给用户看的版本字符串，可以和 versionCode 一起改（如 "6.0" -> "6.1"）。
-        versionName "6.1"
+        versionName "6.2"
     }
 
     buildTypes {

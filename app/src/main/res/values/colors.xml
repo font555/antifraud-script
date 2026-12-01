@@ -4,7 +4,6 @@
     <color name="white">#FFFFFF</color>
     <color name="paper">#F6E7C6</color>
     <color name="paper_deep">#EAD6AE</color>
-    <color name="paper_dark">#D9BE8C</color>
     <color name="shelf">#A9713F</color>
     <color name="shelf_dark">#7A4E28</color>
     <color name="ink">#3B2A1A</color>
@@ -22,15 +21,142 @@
 
     <!-- 农场点缀色 -->
     <color name="gold">#E9B44C</color>
-    <color name="grass">#6FA84B</color>
-    <color name="sky">#7FB3D5</color>
     <color name="plum">#8E5B8F</color>
 
     <!-- 风险色 -->
     <color name="warn_red">#C0392B</color>
-    <color name="risk_medium">#B5731F</color>
     <color name="risk_low">#4E7B3A</color>
     <color name="chip_high_bg">#F6D6CF</color>
     <color name="chip_medium_bg">#F5E3BF</color>
     <color name="chip_low_bg">#DCEAC8</color>
+
+    <!-- =====================================================================
+         深色模式补充的语义 token（浅色值 = 改造前页面上实际使用的颜色）
+         =====================================================================
+         values-night/colors.xml 里有同名深色值，@color/xxx 会自动切换。
+         浅色值刻意取"改造前真实使用的颜色"，所以只是把硬编码/老 drawable
+         的引用换成语义 token，浅色模式的视觉效果与改造前完全一致。
+         ===================================================================== -->
+
+    <!-- 品牌色 / 危险色实底上的文字与图标（浅色品牌红够深用纯白；深色主色更亮改用深墨字） -->
+    <color name="on_brand">#FFFFFF</color>
+
+    <!-- 纯白表面：替换老 drawable 里的 @color/white 填充 -->
+    <color name="surface">#FFFFFF</color>
+
+    <!-- 系统栏：浅色沿用原主题的 border_dark 状态栏；导航栏原本是系统默认黑色，这里保持黑色 -->
+    <color name="statusbar">#4A3222</color>
+    <color name="navbar">#000000</color>
+
+    <!-- 聊天气泡（浅色值 = 改造前 px_bubble_* 实际颜色） -->
+    <color name="bubble">#FFF6E0</color>
+    <color name="bubble_self">#E4572E</color>
+    <color name="bubble_self_ink">#FFFFFF</color>
+    <color name="bubble_system">#EAD6AE</color>
+    <color name="bubble_line">#D9BE8C</color>
+
+    <!-- 遮罩 / 上一档表面 / 像素高光 / 硬投影 -->
+    <color name="scrim">#99000000</color>
+    <color name="rim">#33FFFFFF</color>
+
+    <!-- 触摸水波纹（原 drawable/bg_option.xml 里的硬编码值） -->
+    <color name="ripple_tint">#1A1D3F6E</color>
+    <!-- 新手引导的压暗幕与高亮描边（两种主题通用） -->
+    <color name="spotlight_dim">#CC000000</color>
+    <color name="spotlight_ring">#FFF6DC</color>
+
+    <!-- 风险标签：浅底 + 深字（原来硬编码在 Ui.riskChip） -->
+    <color name="risk_high_bg">#FDECEA</color>
+    <color name="risk_high_fg">#D93025</color>
+    <color name="risk_medium_bg">#FDF3E3</color>
+    <color name="risk_medium_fg">#C77700</color>
+    <color name="risk_low_bg">#E9F5EC</color>
+    <color name="risk_low_fg">#2E7D32</color>
+
+    <!-- 像素头像画布色（原来硬编码在 AvatarView） -->
+    <color name="avatar_ink">#3A2A1E</color>
+    <color name="avatar_face">#F6E0BE</color>
+    <color name="avatar_face_dark">#E2C79E</color>
+    <color name="avatar_blush">#E4572E</color>
+    <color name="avatar_cream">#FFF6DC</color>
+    <color name="avatar_default">#E4572E</color>
+
+    <!-- 聊天页顶栏（背景是 border_dark 深色木条）上的文字 -->
+    <color name="on_header">#FFFFFF</color>       <!-- 剧本标题 -->
+    <color name="on_header_soft">#F6E7C6</color>  <!-- 返回箭头 -->
+    <color name="on_header_hint">#D9BE8C</color>  <!-- 幕次 / 重来等次要文字 -->
+
+    <!-- 页面内分隔线 / 进度条轨道（浅色值 = 原 paper_dark 的用法） -->
+    <color name="divider">#D9BE8C</color>
+
+    <!-- 卡片/浅色淡底上的次要强调文字（浅色值 = 原 brand_deep 的用法） -->
+    <color name="brand_text">#BF3D1C</color>
+
+    <!-- 桌面启动图标底色：固定羊皮纸，不随系统深色变化（图标是品牌标识） -->
+    <color name="icon_bg">#F6E7C6</color>
+
+    <!-- 像素书本封面画布色（原来硬编码在 PixelBookView） -->
+    <color name="book_border">#4A3222</color>
+    <color name="book_page">#F6E7C6</color>
+    <color name="book_ink">#2E1F14</color>
+    <color name="book_cream">#FFF6DC</color>
+    <color name="book_gold">#E9B44C</color>
+    <color name="book_cover">#E4572E</color>
+
+    <!-- =====================================================================
+         千禧 millennium 材质 token（material tokens）
+         =====================================================================
+         来源：/root/workspace/build-env/ui/MAIBOT-MILLENNIUM-ADDENDUM.md §4.4。
+         深色下这里的值换成「炭灰机壳 / 键帽 / 下沉屏幕」一套（见 values-night/colors.xml），
+         供新增的 res/drawable-night/ layer-list 引用；浅色模式本轮不使用它们，
+         但必须定义（同名两套），否则 drawable-night/ 编译时找不到资源。
+         浅色值取千禧浅色原值，仅作占位。
+         ===================================================================== -->
+    <color name="mil_shell">#DDD4BF</color>
+    <color name="mil_panel">#EBE4D2</color>
+    <color name="mil_hi">#F6F1E3</color>
+    <color name="mil_lo">#BDB39C</color>
+    <color name="mil_drop">#9C927B</color>
+    <color name="mil_line">#5A544A</color>
+    <color name="mil_key">#F3EEE1</color>
+    <color name="mil_key_side">#C2B8A1</color>
+    <color name="mil_key_hi">#FFFAF0</color>
+    <color name="mil_screen">#FBF9F0</color>
+    <color name="mil_screen_shade">#D3D1CA</color>
+    <color name="mil_on">#8FD6A0</color>
+    <color name="mil_on_side">#5FA873</color>
+    <color name="mil_hot">#F08A5D</color>
+    <color name="mil_hot_side">#C2643C</color>
+    <color name="mil_hot_hi">#F4AB8A</color>
+
+    <!-- 进度条：浅色 = 原 gold / paper_dark；深色 = 薄荷填充 / 近黑轨道（千禧进度条） -->
+    <color name="progress">#E9B44C</color>
+    <color name="progress_track">#D9BE8C</color>
+
+    <!-- =====================================================================
+         成就系统 · 勋章稀有度 token（task-17 新增）
+         =====================================================================
+         硬币面用这四个金属色；未解锁时统一用灰色剪影（medal_locked + medal_lock_bg）。
+         浅色 = 羊皮纸上的金属徽章（偏饱和、压得住米色底）；
+         深色 = 千禧 millennium 夜间同一枚徽章（提亮一档，在炭灰机壳上不脏不糊）。
+         隐藏成就固定紫色系（契约指定 #B57FBD 系）。
+         勋章内部的高光/暗边不另设 token，由 MedalView 按面色的明度算法现算，
+         保证换任何颜色都有 bevel。
+         ===================================================================== -->
+    <color name="medal_bronze">#B87333</color>
+    <color name="medal_silver">#BFC6CD</color>
+    <color name="medal_gold">#E8B23A</color>
+    <color name="medal_hidden">#9C5FA8</color>
+    <color name="medal_locked">#A89F8D</color>
+    <color name="medal_lock_bg">#DDD5C4</color>
+
+    <!-- =====================================================================
+         反诈能力分析报告 · 六维雷达图 token（task-20 新增）
+         =====================================================================
+         radar_fill：数据多边形半透明填充（浅色品牌红 / 深色暖橙，都是 brand 系）；
+         radar_grid：五环六边形网格 + 六轴（浅色纸色深一档 / 深色千禧高光灰）。
+         数据点描边直接用 @color/brand，文字用 ink/ink_hint，不另设 token。
+         ===================================================================== -->
+    <color name="radar_fill">#80E4572E</color>
+    <color name="radar_grid">#D9BE8C</color>
 </resources>

@@ -8,18 +8,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
 import com.example.antifraud.engine.SettingsStore;
 
 /**
- * 字体与字号页：只放「字体样式」和「字号大小」两件事。
+ * 显示设置页：只放「字体样式」「字号大小」「主题」三件事。
  * 清除记录、关于等入口都在「我的」页，这里不再重复。
  * 全部存在本机 SharedPreferences，不联网。
  *
  * <p><b>从哪里进来：</b>{@link MainActivity}（我的 → 设置）、{@link MineTabView} 的设置行。</p>
  *
  * <p><b>设置项存在哪：</b>{@link SettingsStore}（SharedPreferences），
- * 键为 font_style / font_scale。改完立刻 {@code recreate()} 重建本页，
- * 让新字号马上生效——不需要退出去再进来。</p>
+ * 键为 font_style / font_scale / theme_mode。改完立刻 {@code recreate()} 重建本页，
+ * 让新字号、新主题马上生效——不需要退出去再进来。</p>
  *
  * <p><b>⚠ 字号设置和"二次放大"的关系（重要）：</b></p>
  * <p>这里选的倍数由 {@link BaseActivity#attachBaseContext} 写进 Configuration.fontScale，
@@ -70,16 +71,16 @@ public class SettingsActivity extends BaseActivity {
     }
 
     /**
-     * 铺出整页内容：标题 + 「字体样式」卡 + 「字号大小」卡。
+     * 铺出整页内容：标题 + 「字体样式」卡 + 「字号大小」卡 + 「主题」卡。
      *
-     * <p>整页都是代码拼的，不走 layout 里写死：因为字号档位、可选项数量都可能变，
+     * <p>整页都是代码拼的，不走 layout 里写死：因为字号档位、主题选项、可选项数量都可能变，
      * 用代码拼才能保证换档位时布局自己跟着重排。</p>
      */
     private void build() {
         LinearLayout root = findViewById(R.id.ll_root);
         root.removeAllViews();   // 先清空，保证重复调用不会叠加
 
-        root.addView(Ui.text(this, "字体与字号", 22, R.color.ink));
+        root.addView(Ui.text(this, "显示设置", 22, R.color.ink));
 
         // ---- 字体样式 ----
         LinearLayout fontCard = scaledCard(14, 12);
@@ -126,6 +127,32 @@ public class SettingsActivity extends BaseActivity {
         sizeHint.setLineSpacing(SettingsStore.scaleBox(this, Ui.dp(this, 3)), 1f);
         sizeCard.addView(sizeHint);
         root.addView(sizeCard);
+
+        // ---- 主题 ----
+        // 三个 chip 用 FlowLayout 自动折行：超大字号下「跟随系统 / 浅色 / 深色」
+        // 一行放不下时自动掉到第二行，不会把「深色」挤出屏幕
+        LinearLayout themeCard = scaledCard(14, 12);
+        themeCard.addView(Ui.text(this, "主题", 12, R.color.ink));
+        FlowLayout themeRow = new FlowLayout(this);
+        LinearLayout.LayoutParams themeLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        themeLp.topMargin = SettingsStore.scaleBox(this, Ui.dp(this, 10));
+        themeRow.setLayoutParams(themeLp);
+        themeRow.setGaps(SettingsStore.scaleBox(this, Ui.dp(this, 6)),
+                SettingsStore.scaleBox(this, Ui.dp(this, 6)));
+        int curTheme = SettingsStore.themeMode(this);   // 当前选中的主题模式，决定哪个 chip 高亮
+        themeRow.addView(themeChip("跟随系统", curTheme == SettingsStore.THEME_SYSTEM, SettingsStore.THEME_SYSTEM));
+        themeRow.addView(themeChip("浅色", curTheme == SettingsStore.THEME_LIGHT, SettingsStore.THEME_LIGHT));
+        themeRow.addView(themeChip("深色", curTheme == SettingsStore.THEME_DARK, SettingsStore.THEME_DARK));
+        themeCard.addView(themeRow);
+        // 说明三种模式的区别，并强调「浅色」= 改造前的样子，避免用户以为改坏了
+        TextView themeHint = Ui.text(this,
+                "「跟随系统」跟着手机的深色开关自动切换；「深色」是暖炭木底 + 羊皮纸字，夜里不刺眼；"
+                        + "「浅色」和以前完全一样。", 9, R.color.ink_hint);
+        themeHint.setPadding(0, SettingsStore.scaleBox(this, Ui.dp(this, 8)), 0, 0);
+        themeHint.setLineSpacing(SettingsStore.scaleBox(this, Ui.dp(this, 3)), 1f);
+        themeCard.addView(themeHint);
+        root.addView(themeCard);
     }
 
     /**
@@ -173,12 +200,14 @@ public class SettingsActivity extends BaseActivity {
         int chipGap = SettingsStore.scaleBox(this, Ui.dp(this, 3));
         lp.setMargins(chipGap, 0, chipGap, 0);
         tv.setLayoutParams(lp);
-        tv.setTextColor(getColor(selected ? R.color.white : R.color.ink));
-        tv.setBackgroundResource(selected ? R.drawable.px_button : R.drawable.px_option);
+        tv.setTextColor(getColor(selected ? R.color.on_brand : R.color.ink));
+        tv.setBackgroundResource(Ui.selectable(this, selected));
         tv.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 SettingsStore.setFontStyle(SettingsActivity.this, style);
+                // 成就埋点：字体样式改过一次（settings_explore 三项之一）
+                AchievementEngine.countSettingChange(SettingsActivity.this, "font_style");
                 recreate();   // 重建页面：字体是创建控件时套上去的，不重建不会变
             }
         });
@@ -220,13 +249,69 @@ public class SettingsActivity extends BaseActivity {
         int chipPadH = Math.round(Ui.dp(this, 18) * Math.min(1.4f, SettingsStore.fontScale(this)));
         tv.setPadding(chipPadH, 0, chipPadH, 0);
         tv.setMaxLines(1);            // 档位文字绝不换行（"特大"换行会变成两行，高度不够）
-        tv.setTextColor(getColor(selected ? R.color.white : R.color.ink));
-        tv.setBackgroundResource(selected ? R.drawable.px_button : R.drawable.px_option);
+        tv.setTextColor(getColor(selected ? R.color.on_brand : R.color.ink));
+        tv.setBackgroundResource(Ui.selectable(this, selected));
         tv.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 SettingsStore.setFontScale(SettingsActivity.this, scale);
+                // 成就埋点：字号改过一次；调成「超大」后完成一局还有 huge_font_run 成就
+                AchievementEngine.countSettingChange(SettingsActivity.this, "font_scale");
                 recreate();   // 重建页面：fontScale 在 attachBaseContext 里读取，只有重建才会重新应用
+            }
+        });
+        return tv;
+    }
+
+    /**
+     * 造一个"主题模式"选择块（跟随系统 / 浅色 / 深色）。
+     *
+     * <p>写法和 {@link #sizeChip} 一致：选中 = 品牌色实心 + on_brand 字，未选中 = 描边底 + 墨色字。
+     * 用 WRAP_CONTENT 宽度放在 FlowLayout 里，超大字号下自动折行。</p>
+     *
+     * <p><b>点击后为什么立即生效：</b>主题和字号一样，是在
+     * {@link BaseActivity#attachBaseContext} 里注入 Configuration 的，
+     * 所以本页 {@code recreate()} 会重建出一个带新 uiMode 的页面；
+     * 其他已打开的页面（主要是首页）会在回到前台时发现
+     * {@link SettingsStore#changed} 被置位，同样走 recreate 重建。</p>
+     *
+     * <p>桌面小组件（TipsWidgetProvider）跑在桌面进程里，拿不到 Activity 的
+     * Configuration，所以它只跟随【系统】深色开关，不跟随 App 内的强制选择——
+     * 这是本轮有意接受的范围限制（见 DARK-MODE-IMPL.md）。</p>
+     *
+     * @param text  块上显示的文字（跟随系统 / 浅色 / 深色）
+     * @param selected 当前是否选中（决定配色）
+     * @param mode  这个块代表的主题模式常量，点击后写入设置
+     * @return 可直接 addView 的选择块
+     */
+    private TextView themeChip(String text, boolean selected, final int mode) {
+        TextView tv = new PTextView(this);
+        tv.setText(text);
+        tv.setTextSize(12);           // 单位 sp，随全局字号放大
+        tv.setGravity(Gravity.CENTER);
+        // 高度跟着字号放大；宽度用 WRAP_CONTENT，交给 FlowLayout 折行
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                SettingsStore.scaleBox(this, Ui.dp(this, 44)));
+        int chipGap = SettingsStore.scaleBox(this, Ui.dp(this, 3));
+        lp.setMargins(chipGap, 0, chipGap, 0);
+        tv.setLayoutParams(lp);
+        // 左右内边距只放大到 1.4 倍，和字号 chip 一致，避免超大字号下三个选项被挤成两行
+        int chipPadH = Math.round(Ui.dp(this, 18) * Math.min(1.4f, SettingsStore.fontScale(this)));
+        tv.setPadding(chipPadH, 0, chipPadH, 0);
+        tv.setMaxLines(1);            // "跟随系统"绝不换行（换行会高度不够被裁）
+        tv.setTextColor(getColor(selected ? R.color.on_brand : R.color.ink));
+        tv.setBackgroundResource(Ui.selectable(this, selected));
+        tv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (SettingsStore.themeMode(SettingsActivity.this) == mode) {
+                    return;   // 已经选中的模式不用重建页面，避免多余的闪烁
+                }
+                SettingsStore.setThemeMode(SettingsActivity.this, mode);
+                // 成就埋点：主题改过一次；engine 内部同时把 theme_switch 也 +1（护眼模式成就）
+                AchievementEngine.countSettingChange(SettingsActivity.this, "theme");
+                recreate();   // 重建本页：attachBaseContext 会重新注入 uiMode
             }
         });
         return tv;

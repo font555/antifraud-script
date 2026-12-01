@@ -1,11 +1,15 @@
 package com.example.antifraud.ui;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import com.example.antifraud.R;
+import com.example.antifraud.engine.SettingsStore;
 
 /**
  * 界面小工具：dp 转换、造文字、造卡片、造风险标签。
@@ -43,6 +47,85 @@ public final class Ui {
      */
     public static int dp(Context c, float v) {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * 取一个颜色资源。全项目统一走这里，别在业务代码里写死 #RRGGBB。
+     *
+     * <p>看起来只是 {@code c.getColor()} 的包装，但意义在于：所有颜色都必须从
+     * {@code res/values/colors.xml}（以及深色版 {@code values-night/colors.xml}）来，
+     * 这样深色模式只需要改资源，不用翻 Java 文件。新增代码请用
+     * {@code Ui.color(this, R.color.xxx)}，不要再出现硬编码色值。</p>
+     *
+     * @param c        任意 Context（Activity / View 的 Context 都行）
+     * @param colorRes {@code R.color} 里的颜色资源 id
+     * @return 解析后的 ARGB 颜色（会按当前主题自动取浅色或深色版）
+     */
+    public static int color(Context c, int colorRes) {
+        return c.getColor(colorRes);
+    }
+
+    /**
+     * 当前是否处于深色模式（跟随系统时按系统深色开关判断）。
+     *
+     * @param c 任意 Context
+     * @return true = 深色配色生效中
+     */
+    public static boolean isNight(Context c) {
+        return SettingsStore.isNight(c);
+    }
+
+    /**
+     * 造一个"强制浅色"的 Context：不管当前是什么主题，取色都按浅色羊皮纸来。
+     *
+     * <p>用途只有一处：{@link SharePoster} 生成的分享海报。海报是要发到聊天里的图片，
+     * 浅色羊皮纸底在任何聊天背景（含别人的深色主题）里都看得清、打印也清楚，
+     * 所以海报<b>有意不跟随</b> App 的深色模式，固定用浅色。</p>
+     *
+     * @param c 任意 Context
+     * @return 按浅色（UI_MODE_NIGHT_NO）解析颜色资源的 Context
+     */
+    public static Context lightContext(Context c) {
+        Configuration cfg = new Configuration(c.getResources().getConfiguration());
+        cfg.uiMode = (cfg.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
+        return c.createConfigurationContext(cfg);
+    }
+
+    /**
+     * 内容强调色（分类封面色、头像底色、对话框左侧色条）——现在两种主题都原样返回。
+     *
+     * <p>上一版深色（暖炭木）为了让调色板在暖棕底上不糊，曾对颜色做提亮；
+     * 这一版改成 MaiBot「千禧 millennium」夜机关灯风格后，背景变成中性炭灰，
+     * 而千禧的设计原则原文是「亮色保持不变（同一台机器关灯）」——
+     * 所以内容色盘不再随主题改，分类书封、头像底色在深色下保持原本的鲜艳颜色。</p>
+     *
+     * <p>保留这个方法是为了不动已有调用点（避免无意义的 diff），
+     * 行为等价于直接返回原值；浅色模式本来就和改造前完全一致。</p>
+     *
+     * @param c        任意 Context（保留参数，方便以后统一做主题化映射时不用改调用点）
+     * @param rawColor 原始颜色（数据文件或调色板里的值）
+     * @return 原样返回的原始颜色
+     */
+    public static int accent(Context c, int rawColor) {
+        return rawColor;
+    }
+
+    /**
+     * 可选块（chip / 选项卡 / 头像选择框）的背景。
+     *
+     * <p>浅色模式沿用老外观（选中 = 品牌红实底 px_button，未选中 = 白卡片描边 px_option）；
+     * 深色模式换成千禧键帽：选中 = 薄荷绿键（px_chip_on），未选中 = 灰键帽（px_option）。
+     * 文字色不用改：选中块用 on_brand（深色下 #241710，在薄荷绿上对比 10.8:1）。</p>
+     *
+     * @param c        任意 Context
+     * @param selected 是否选中
+     * @return R.drawable 里的背景资源 id
+     */
+    public static int selectable(Context c, boolean selected) {
+        if (!selected) {
+            return R.drawable.px_option;
+        }
+        return isNight(c) ? R.drawable.px_chip_on : R.drawable.px_button;
     }
 
     /**
@@ -111,23 +194,28 @@ public final class Ui {
         int fg;         // 文字色（深色）
         if ("high".equals(risk)) {
             label = "高风险";
-            bg = 0xFFFDECEA;   // 浅红
-            fg = 0xFFD93025;   // 深红
+            bg = color(c, R.color.risk_high_bg);   // 浅红
+            fg = color(c, R.color.risk_high_fg);   // 深红
         } else if ("medium".equals(risk)) {
             label = "中风险";
-            bg = 0xFFFDF3E3;   // 浅橙
-            fg = 0xFFC77700;   // 深橙
+            bg = color(c, R.color.risk_medium_bg); // 浅橙
+            fg = color(c, R.color.risk_medium_fg); // 深橙
         } else {
             label = "低风险";   // 兜底分支：其它任何值都按低风险展示，宁可显示更保守
-            bg = 0xFFE9F5EC;   // 浅绿
-            fg = 0xFF2E7D32;   // 深绿
+            bg = color(c, R.color.risk_low_bg);    // 浅绿
+            fg = color(c, R.color.risk_low_fg);    // 深绿
         }
         TextView tv = new TextView(c);
         tv.setText(label);
         tv.setTextSize(13);                 // 单位 sp，随全局字号放大
         tv.setTextColor(fg);
-        GradientDrawable gd = new GradientDrawable();   // 现画圆角矩形当背景，省一个 drawable 文件
-        gd.setCornerRadius(dp(c, 5));                   // 圆角半径 5dp
+        GradientDrawable gd = new GradientDrawable();   // 现画矩形当背景，省一个 drawable 文件
+        if (isNight(c)) {
+            // 千禧 millennium：全 App 圆角 = 0，深色下标签也改成直角（浅色保持原来的 5dp 圆角）
+            gd.setCornerRadius(0);
+        } else {
+            gd.setCornerRadius(dp(c, 5));               // 浅色：圆角半径 5dp（与改造前一致）
+        }
         gd.setColor(bg);
         tv.setBackground(gd);
         tv.setPadding(dp(c, 6), dp(c, 2), dp(c, 6), dp(c, 2)); // 左右 6dp、上下 2dp 的紧凑内边距

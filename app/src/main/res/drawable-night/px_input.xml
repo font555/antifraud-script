@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    千禧 millennium 下沉屏幕（输入框/表单/数据区）：近黑绿屏 + 2dp 黑边，
+    左上 3dp 暗内阴影 + 右下 2dp 亮边（bevel 方向与键帽相反 = 凹进去）。
+    浅色模式继续用原 px_input。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mil_screen"/>
+            <stroke android:width="2dp" android:color="@color/mil_line"/>
+        </shape>
+    </item>
+    <!-- 左上 3dp 暗内阴影（sunk） -->
+    <item android:height="3dp" android:gravity="top" android:left="4dp" android:right="4dp" android:top="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_screen_shade"/></shape>
+    </item>
+    <item android:width="3dp" android:gravity="left" android:left="4dp" android:top="4dp" android:bottom="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_screen_shade"/></shape>
+    </item>
+    <!-- 右下 2dp 亮边 -->
+    <item android:height="2dp" android:gravity="bottom" android:left="4dp" android:right="4dp" android:bottom="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+    <item android:width="2dp" android:gravity="right" android:right="4dp" android:top="4dp" android:bottom="4dp">
+        <shape android:shape="rectangle"><solid android:color="@color/mil_hi"/></shape>
+    </item>
+</layer-list>

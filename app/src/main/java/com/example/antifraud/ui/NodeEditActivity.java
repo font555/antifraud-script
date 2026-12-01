@@ -382,8 +382,8 @@ public class NodeEditActivity extends BaseActivity {
                 continue;
             }
             chip.setText(labels[r]);
-            chip.setTextColor(getColor(sel ? R.color.white : R.color.ink));
-            chip.setBackgroundResource(sel ? R.drawable.px_button : R.drawable.px_option);
+            chip.setTextColor(getColor(sel ? R.color.on_brand : R.color.ink));
+            chip.setBackgroundResource(Ui.selectable(this, sel));
         }
     }
 

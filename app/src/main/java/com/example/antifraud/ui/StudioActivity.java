@@ -32,6 +32,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
 import com.example.antifraud.engine.ScriptRepository;
 import com.example.antifraud.engine.ScriptStore;
 import com.example.antifraud.model.Category;
@@ -191,7 +192,7 @@ public class StudioActivity extends BaseActivity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, Ui.dp(this, 10), 0, 0);
         // 编辑：跳转编辑器，把剧本 id 传过去
-        row.addView(action("编辑", R.color.white, R.drawable.px_button, new View.OnClickListener() {
+        row.addView(action("编辑", R.color.on_brand, R.drawable.px_button, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Intent i = new Intent(StudioActivity.this, EditorActivity.class);
@@ -335,6 +336,8 @@ public class StudioActivity extends BaseActivity {
 
         // 先存盘：存成功才跳编辑器，否则编辑器会读不到这个剧本
         if (ScriptStore.saveUser(this, s)) {
+            // 成就埋点：新建并保存成功算「保存过一本自己写的剧本」（同一 id 引擎内去重）
+            AchievementEngine.countStudioSave(this, s.id);
             Intent i = new Intent(this, EditorActivity.class);
             i.putExtra("script_id", s.id);
             startActivity(i);
@@ -436,6 +439,8 @@ public class StudioActivity extends BaseActivity {
             // 明确用 UTF-8 写：中文台词不能乱码，这是导出文件能不能被同学打开的关键
             out.write(ScriptStore.toJson(s).getBytes("UTF-8"));
             out.close();
+            // 成就埋点：导出成功算一次文件搬运（transfer_1：导入或导出一次）
+            AchievementEngine.countTransfer(this);
             // 提示语用 LONG，让用户看清「导出的文件可以直接发给同学」
             Toast.makeText(this, "已导出，可以发给同学了", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
@@ -476,6 +481,10 @@ public class StudioActivity extends BaseActivity {
                 return;
             }
             // 导入成功：提示剧本名，然后刷新列表让新剧本立刻出现
+            // 成就埋点：导入成功既算「保存了一本自己写的剧本」，也算一次文件搬运
+            // （transfer_1 的语义是「导入或导出一次剧本文件」，两者都要记）
+            AchievementEngine.countStudioSave(this, s.id);
+            AchievementEngine.countTransfer(this);
             Toast.makeText(this, "已导入：" + s.title, Toast.LENGTH_LONG).show();
             buildList();
         } catch (Exception e) {

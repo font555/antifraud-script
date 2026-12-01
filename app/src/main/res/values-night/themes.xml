@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        深色主题（values-night）：MaiBot「千禧 millennium」夜机关灯风格
+        （炭灰机壳 + 近黑屏幕 + 键帽），当 Configuration 的 uiMode 是 NIGHT_YES 时，
+        系统会用这份 AppTheme 覆盖 values/themes.xml 里的同名 style。
+
+        为什么整份重写而不是只写差异：Android 的 style 是按"整份 bag"选择配置的，
+        不能在深色版里只写改动的几个 item 再和浅色版合并——那样没写的 item 会丢。
+        所以这里把浅色版有的 item 全部写一遍，只改需要变的取值。
+
+        parent 从 Material.Light 换成 Material（深色）：
+        这样 StudioActivity 里用于"删除剧本"二次确认的系统 AlertDialog
+        （以及其它系统控件弹窗）会自动变成深色，不会在深色界面里突然闪一块白。
+    -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/brand</item>
+        <item name="android:colorPrimaryDark">@color/border_dark</item>
+        <item name="android:colorAccent">@color/brand</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="android:statusBarColor">@color/statusbar</item>
+        <item name="android:navigationBarColor">@color/navbar</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <!-- 深色底上用浅色状态栏图标；导航栏同理（Android 27+ 才认这个属性，低版本自动忽略） -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <!-- 关掉系统"强制深色"二次反色：本项目所有颜色都显式来自资源，再反一次会把色值弄脏 -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

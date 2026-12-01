@@ -399,6 +399,9 @@ public class ChatActivity extends BaseActivity {
     /**
      * 不同说话人用不同颜色，方便多人对话时区分。
      * 对方头像色：特意避开红色系，免得和"我方"的品牌红混淆。
+     *
+     * <p>这些颜色是按"浅色纸底"挑的深色；深色模式下 {@link Ui#accent} 会统一提亮三成，
+     * 否则暖炭木底上的头像会糊成一团。浅色模式原样使用，和改造前一致。</p>
      */
     private static final int[] AVATAR_COLORS = {
             0xFF3F7FA6, 0xFF4E7B3A, 0xFF8E5B8F, 0xFF3C7A89,
@@ -423,8 +426,9 @@ public class ChatActivity extends BaseActivity {
         String key = (speaker == null || speaker.isEmpty()) ? "?" : speaker;
         Integer c = speakerColors.get(key);
         if (c == null) {
-            // 第一次见到这个说话人：按下标取色并登记，之后一直用这个颜色
-            c = AVATAR_COLORS[nextColorIndex % AVATAR_COLORS.length];
+            // 第一次见到这个说话人：按下标取色并登记，之后一直用这个颜色。
+            // Ui.accent 负责深色模式提亮；浅色模式原样返回，所以这里只取一次也不会"变来变去"
+            c = Ui.accent(this, AVATAR_COLORS[nextColorIndex % AVATAR_COLORS.length]);
             nextColorIndex++;
             speakerColors.put(key, c);
         }
@@ -532,7 +536,7 @@ public class ChatActivity extends BaseActivity {
 
         // 左细线：weight=1 吃掉左半边剩余空间，高度 1dp（至少 1px，否则看不见）
         View left = new View(this);
-        left.setBackgroundColor(getColor(R.color.paper_dark));
+        left.setBackgroundColor(getColor(R.color.divider));
         left.setLayoutParams(new LinearLayout.LayoutParams(0, Math.max(1, Ui.dp(this, 1)), 1f));
         row.addView(left);
 
@@ -551,7 +555,7 @@ public class ChatActivity extends BaseActivity {
 
         // 右细线：与左细线对称
         View right = new View(this);
-        right.setBackgroundColor(getColor(R.color.paper_dark));
+        right.setBackgroundColor(getColor(R.color.divider));
         right.setLayoutParams(new LinearLayout.LayoutParams(0, Math.max(1, Ui.dp(this, 1)), 1f));
         row.addView(right);
 
@@ -652,9 +656,9 @@ public class ChatActivity extends BaseActivity {
         body.setTextSize(kind == 2 ? 12 : 15);
         body.setLineSpacing(Ui.dp(this, 3), 1f);    // 行间距 3dp，大字号下也读得开
         body.setMaxWidth(maxW);
-        // 三种字色：我方白字（压在品牌红上）、系统次要灰、对方主墨色
+        // 三种字色：我方暖白字（压在深番茄气泡上）、系统次要灰、对方主墨色
         if (kind == 1) {
-            body.setTextColor(getColor(R.color.white));
+            body.setTextColor(getColor(R.color.bubble_self_ink));
         } else if (kind == 2) {
             body.setTextColor(getColor(R.color.ink_secondary));
         } else {
@@ -794,7 +798,7 @@ public class ChatActivity extends BaseActivity {
         Ui.pixel(btn);
         btn.setText(R.string.review);
         btn.setTextSize(18);
-        btn.setTextColor(getColor(R.color.white));
+        btn.setTextColor(getColor(R.color.on_brand));
         btn.setGravity(Gravity.CENTER);
         btn.setBackgroundColor(getColor(R.color.brand));
         int p = SettingsStore.scaleBox(this, Ui.dp(this, 14));
@@ -828,11 +832,15 @@ public class ChatActivity extends BaseActivity {
                 + " 步数 " + recorder.getSteps().size()
                 + " 结局「" + (endingTitle.isEmpty() ? "无" : endingTitle) + "」");
 
-        // 只传三样东西：剧本 id、结局标题、结局建议；完整路径在 PathRecorder 单例里，不用序列化
+        // 只传四样东西：剧本 id、结局标题、结局建议、结局节点 id；
+        // 完整路径在 PathRecorder 单例里，不用序列化。
+        // ending_node_id 是成就系统要用的：判断"同一本剧本收集了哪几个不同结局"，
+        // 没走到结局（ending == null）时传空串，复盘页按"未收集结局"处理。
         Intent i = new Intent(this, ReviewActivity.class);
         i.putExtra("script_id", script.id);
         i.putExtra("ending_title", endingTitle);
         i.putExtra("ending_advice", ending == null ? "" : ending.endingAdvice);
+        i.putExtra("ending_node_id", ending == null ? "" : ending.id);
         startActivity(i);
         overridePendingTransition(R.anim.page_in, R.anim.page_out);   // 统一页面切换动画
         finish();       // 复盘页返回时直接回首页，不再回到聊天页

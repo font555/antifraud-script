@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    千禧 millennium「选中键」：薄荷绿键面（mil-on #8FD6A0）+ 2dp 黑边 + 1dp 键厚。
+    深色模式里所有"选中态 chip"用它（浅色模式仍用 px_button，见 Ui.selectable()）。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/mil_on_side"/>
+                    <stroke android:width="2dp" android:color="@color/mil_line"/>
+                </shape>
+            </item>
+            <item android:left="2dp" android:right="2dp" android:top="4dp" android:bottom="3dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_on"/></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/mil_on_side"/>
+                    <stroke android:width="2dp" android:color="@color/mil_line"/>
+                </shape>
+            </item>
+            <item android:left="2dp" android:right="2dp" android:top="2dp" android:bottom="5dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_on"/></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

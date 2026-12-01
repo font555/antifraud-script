@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    深色模式 = MaiBot「千禧 millennium」夜机关灯：
+    炭灰机壳 + 近黑下沉屏幕 + 可按键帽，亮色（薄荷/暖橙/琥珀）保持同一颗。
+    来源：/root/workspace/build-env/ui/MAIBOT-MILLENNIUM-ADDENDUM.md §4.2 / 附录 C
+    （MaiBot main @ edf42446f1，millennium.css 深色块 L96–L123）。
+
+    规则（改色前先读）：
+      · 背景用炭灰机壳（paper = mil_shell #2F2C28），不用纯黑；
+      · 文字用暖白 ink #EBE4D2（对 paper 10.95:1、对 card 9.45:1）；
+      · 表面之间靠「2dp 黑描边 + bevel 高光 + 硬投影」分离，不靠亮度差（card 对 paper 只有 1.16，
+        这是千禧的刻意设计，不要为了"看得清"把 card 调亮）；
+      · 暖橙主色 hot #F08A5D 上的文字一律用深墨 on_brand #241710（7.05:1，白字只有 2.8:1）；
+      · 插画（头像/书本）保持原色——千禧原话「夜间模式是同一台机器关了灯，亮色保持不变」；
+      · 无圆角、无 blur、无半透明材质；立体感只靠 bevel/键帽厚度/实色硬投影；
+      · white 永远 #FFFFFF（只给黑遮罩上的字用）。
+    values/colors.xml 里的 95 个 token 这里全部同名覆盖，缺一个会回落成浅色值。
+-->
+<resources>
+    <!-- ===== 机壳 / 面板 / 墨（原 67 token 映射，§4.2） ===== -->
+    <color name="white">#FFFFFF</color>
+    <color name="paper">#2F2C28</color>        <!-- mil-shell：页面/侧栏/顶栏底 -->
+    <color name="paper_deep">#2A2723</color>   <!-- mil-lo：暗一档机壳/凹槽底 -->
+    <color name="shelf">#4D4841</color>        <!-- mil-key：书架 → 键帽面（抬升材质） -->
+    <color name="shelf_dark">#2E2B27</color>   <!-- mil-key-side：键帽底厚 -->
+    <color name="ink">#EBE4D2</color>          <!-- mil-ink：正文/标题 -->
+    <color name="ink_secondary">#B5AD9A</color><!-- mil-print：二级文字/说明 -->
+    <color name="ink_hint">#A8A290</color>     <!-- mil-screen-dim：提示/时间戳 -->
+    <color name="card">#3A3631</color>         <!-- mil-panel：卡片/面板/输入框底 -->
+    <color name="line">#4A453F</color>         <!-- mil-hi：可见亮分隔线（不当外描边） -->
+    <color name="border_dark">#171513</color>  <!-- mil-line：2px 像素描边（黑边） -->
+
+    <!-- ===== 主色（暖橙 hot）与选中（薄荷 on） ===== -->
+    <color name="brand">#F08A5D</color>        <!-- mil-hot：主操作键面 -->
+    <color name="brand_deep">#C2643C</color>   <!-- mil-hot-side：按压/深一档 -->
+    <color name="brand_soft">#684B3C</color>   <!-- hot 25% 叠在 panel 上的淡底（派生） -->
+    <color name="brand_shape">#40F08A5D</color><!-- 25% 暖橙 alpha（波纹） -->
+    <color name="on_brand">#241710</color>     <!-- hot-ink 加深一档：对 hot 7.05:1 -->
+
+    <!-- ===== 点缀 / 风险 ===== -->
+    <color name="gold">#E8C36A</color>         <!-- chart-3 千禧琥珀 -->
+    <color name="plum">#B57FBD</color>         <!-- 千禧无紫，保留夜间亮紫（仅装饰） -->
+    <color name="warn_red">#F2836B</color>     <!-- danger 提亮成可读文字色 -->
+    <color name="risk_low">#8FD6A0</color>     <!-- 低风险 = 薄荷 -->
+    <color name="chip_high_bg">#3F2721</color>
+    <color name="chip_medium_bg">#3E3527</color>
+    <color name="chip_low_bg">#263028</color>
+    <color name="risk_high_bg">#3F2721</color>
+    <color name="risk_high_fg">#F2836B</color>
+    <color name="risk_medium_bg">#3E3527</color>
+    <color name="risk_medium_fg">#E8C36A</color>
+    <color name="risk_low_bg">#263028</color>
+    <color name="risk_low_fg">#8FD6A0</color>
+
+    <!-- ===== 表面 / 系统栏 / 气泡 ===== -->
+    <color name="surface">#3A3631</color>
+    <color name="statusbar">#1D1B18</color>
+    <color name="navbar">#1D1B18</color>
+    <color name="bubble">#3A3631</color>          <!-- 对方气泡 = panel + 2dp 黑边 -->
+    <color name="bubble_self">#F08A5D</color>     <!-- 我方气泡 = hot + 深墨字 -->
+    <color name="bubble_self_ink">#241710</color>
+    <color name="bubble_system">#1E221E</color>   <!-- 旁白气泡 = 近黑屏幕 -->
+    <color name="bubble_line">#171513</color>
+    <color name="rim">#4A453F</color>             <!-- bevel 高光：实色 hi -->
+    <color name="scrim">#99000000</color>
+    <color name="ripple_tint">#40F08A5D</color>
+    <color name="spotlight_dim">#CC000000</color>
+    <color name="spotlight_ring">#EBE4D2</color>
+
+    <!-- ===== 顶栏 / 分隔 / 强调小字 ===== -->
+    <color name="on_header">#EBE4D2</color>
+    <color name="on_header_soft">#B5AD9A</color>
+    <color name="on_header_hint">#A8A290</color>
+    <color name="divider">#4A453F</color>         <!-- = hi；屏幕内虚线用 mil_rule -->
+    <color name="brand_text">#FFB795</color>      <!-- 淡底小字：card 7.11 / paper 8.24 -->
+
+    <!-- ===== 插画保持原色 / 固定标识 ===== -->
+    <color name="avatar_ink">#3A2A1E</color>
+    <color name="avatar_face">#F6E0BE</color>
+    <color name="avatar_face_dark">#E2C79E</color>
+    <color name="avatar_blush">#E4572E</color>
+    <color name="avatar_cream">#FFF6DC</color>
+    <color name="avatar_default">#F08A5D</color>
+    <color name="icon_bg">#F6E7C6</color>
+    <color name="book_border">#171513</color>
+    <color name="book_page">#F6E7C6</color>
+    <color name="book_ink">#2E1F14</color>
+    <color name="book_cream">#FFF6DC</color>
+    <color name="book_gold">#E9B44C</color>
+    <color name="book_cover">#E4572E</color>
+
+    <!-- ===== 千禧 material token（供 res/drawable-night/ 引用） ===== -->
+    <color name="mil_shell">#2F2C28</color>
+    <color name="mil_panel">#3A3631</color>
+    <color name="mil_hi">#4A453F</color>
+    <color name="mil_lo">#2A2723</color>
+    <color name="mil_drop">#1D1B18</color>
+    <color name="mil_line">#171513</color>
+    <color name="mil_key">#4D4841</color>
+    <color name="mil_key_side">#2E2B27</color>
+    <color name="mil_key_hi">#5D574F</color>
+    <color name="mil_screen">#1E221E</color>
+    <color name="mil_screen_shade">#121412</color>
+    <color name="mil_on">#8FD6A0</color>
+    <color name="mil_on_side">#5FA873</color>
+    <color name="mil_hot">#F08A5D</color>
+    <color name="mil_hot_side">#C2643C</color>
+    <color name="mil_hot_hi">#F4AB8A</color>
+
+    <!-- ===== 进度条（千禧：近黑轨道 + 薄荷填充） ===== -->
+    <color name="progress">#8FD6A0</color>
+    <color name="progress_track">#1D1B18</color>
+
+    <!-- ===== 成就系统 · 勋章稀有度（千禧深色：金属面提亮一档，未解锁用低对比灰） ===== -->
+    <color name="medal_bronze">#C08A4A</color>
+    <color name="medal_silver">#C9CDD2</color>
+    <color name="medal_gold">#E8C36A</color>
+    <color name="medal_hidden">#B57FBD</color>
+    <color name="medal_locked">#8A8275</color>
+    <color name="medal_lock_bg">#4A453F</color>
+
+    <!-- ===== 反诈能力分析报告 · 六维雷达（千禧深色：暖橙半透明填充 + 高光灰网格） ===== -->
+    <color name="radar_fill">#73F08A5D</color>
+    <color name="radar_grid">#4A453F</color>
+</resources>

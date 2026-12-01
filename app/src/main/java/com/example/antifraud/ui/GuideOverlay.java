@@ -140,7 +140,7 @@ public class GuideOverlay extends FrameLayout {
 
         tipNext = new TextView(c);
         setPx(tipNext, 11f, 16f);
-        tipNext.setTextColor(c.getColor(R.color.white));
+        tipNext.setTextColor(c.getColor(R.color.on_brand));
         Ui.pixel(tipNext);
         tipNext.setBackgroundResource(R.drawable.px_button);
         int np = SettingsStore.scaleBox(c, Ui.dp(c, 10));

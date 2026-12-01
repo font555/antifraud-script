@@ -19,8 +19,15 @@ public class Category {
     public String desc;
     /** 封面上画的像素大字，取分类名第一个字 */
     public String glyph;
-    /** 封面色，形如 #C0392B */
+    /** 封面色，形如 #C0392B（来自 categories.json，原样保留给数据/日志用） */
     public String color = "#E4572E";
-    /** 把 color 解析成的整数颜色，直接给 Canvas / 背景用；解析失败时是默认橙色 */
-    public int colorInt = 0xFFE4572E;
+    /**
+     * 把 color 解析成的整数颜色，直接给 Canvas / 背景用。
+     *
+     * <p>默认值刻意是 0（透明黑）：真正的颜色一定由
+     * {@link com.example.antifraud.engine.ScriptRepository#loadCategories} 从 json 解析后写入，
+     * 不再在模型里写死一个色值——写死的话深色模式没法统一换色。
+     * 解析失败时 ScriptRepository 会退回主题的品牌色。</p>
+     */
+    public int colorInt = 0;
 }

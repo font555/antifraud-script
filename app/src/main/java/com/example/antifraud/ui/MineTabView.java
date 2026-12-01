@@ -3,7 +3,9 @@ package com.example.antifraud.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -12,9 +14,15 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
+import com.example.antifraud.engine.AnalysisEngine;
 import com.example.antifraud.engine.ScriptStore;
 import com.example.antifraud.engine.SettingsStore;
 import com.example.antifraud.engine.UserStore;
+import com.example.antifraud.model.AchievementDef;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 「我的」Tab：个人档案 + 三格统计 + 我的创作 + 设置与帮助。
@@ -27,9 +35,10 @@ import com.example.antifraud.engine.UserStore;
  * 本页自己不做任何跳转——「字体与字号」「来源库」「新手引导」「运行日志」全部转给构造时
  * 传进来的 {@link TabHost}（MainActivity 实现）；首页/剧本页要知道数据变了，也靠 host.onDataChanged() 广播。</p>
  *
- * <p><b>页面从上到下五块：</b>①个人卡（像素头像 + 昵称 + 已读/损失摘要）；
- * ②三格统计（已读 / 累计损失 / 我写的）；③我的创作（点进剧本工坊）；
- * ④设置与帮助（5 行列表）；⑤页脚声明（教学演示、不收集个人信息）。</p>
+ * <p><b>页面从上到下七块：</b>①个人卡（像素头像 + 昵称 + 已读/损失摘要）；
+ * ②三格统计（已读 / 累计损失 / 我写的）；③成就墙入口（预览勋章 + 已解锁 X/28）；
+ * ④反诈分析报告入口（迷你雷达 + 综合分/等级/类型）；⑤我的创作（点进剧本工坊）；
+ * ⑥设置与帮助（5 行列表）；⑦页脚声明（教学演示、不收集个人信息）。</p>
  *
  * <p><b>大字号：</b>所有「装文字的容器」尺寸都走 {@link SettingsStore#scaleBox} 放大，
  * 文字本身走 sp 由 BaseActivity 的 fontScale 自动放大，这里只放大容器。</p>
@@ -60,6 +69,16 @@ public class MineTabView extends LinearLayout {
     private TextView tvStatMine;
     /** 「我的创作」那行里的「我写的剧本　N 本」 */
     private TextView tvCreateCount;
+    /** 成就墙入口卡片中间的「已解锁 X/28」 */
+    private TextView tvAchvCount;
+    /** 成就墙入口卡片左侧的预览勋章（3 枚，refresh 时按解锁状态重画） */
+    private MedalView[] previewMedals;
+    /** 分析报告入口卡片左侧的迷你雷达（120dp 预览，refresh 时换数据） */
+    private RadarChartView analysisRadar;
+    /** 分析报告入口卡片中间的「综合分 62 · B」 */
+    private TextView tvAnalysisScore;
+    /** 分析报告入口卡片中间的「稳健成长型 · 8 局」 */
+    private TextView tvAnalysisType;
     /** 设置区「字体与字号」行右侧的当前值，例如「像素 · 大(1.3x)」 */
     private TextView tvFontValue;
     /** 「设置与帮助」整块列表容器，新手引导第 5 步要拿它做高亮目标 */
@@ -96,6 +115,8 @@ public class MineTabView extends LinearLayout {
         // 顺序即视觉顺序
         buildProfile(page);
         buildStats(page);
+        buildAchievements(page);
+        buildAnalysis(page);
         buildCreation(page);
         buildSettings(page);
         buildFooter(page);
@@ -138,6 +159,21 @@ public class MineTabView extends LinearLayout {
         TextView local = oneLine(Ui.text(a, "本地存档 · 不联网 · 零权限", 10, R.color.ink_hint));
         info.addView(withTop(local, 4));
         card.addView(info);
+
+        // 右侧：主题切换按钮（太阳/月亮）。水平排在信息列之后、垂直居中，
+        // 信息列是 weight=1，所以不会挤压原布局；按钮尺寸按字号放大但封顶 1.4 倍。
+        ThemeToggleView themeToggle = new ThemeToggleView(a);
+        themeToggle.setOnToggleListener(new ThemeToggleView.OnToggleListener() {
+            @Override
+            public void onToggle(float centerX, float centerY) {
+                // 太阳/月亮图标动画播完 → 从按钮位置向外做圆形扩散切主题
+                host.toggleTheme(centerX, centerY);
+            }
+        });
+        int toggleSize = ThemeToggleView.sizePx(a);
+        LayoutParams toggleLp = new LayoutParams(toggleSize, toggleSize);
+        toggleLp.leftMargin = Ui.dp(a, 8);   // 和右侧信息列留 8dp
+        card.addView(themeToggle, toggleLp);
 
         addToPage(page, card, 0, 16);   // 卡片下方留 16dp 再进三格统计
     }
@@ -197,10 +233,264 @@ public class MineTabView extends LinearLayout {
         return value;
     }
 
-    // ---------------- 3. 我的创作 ----------------
+    // ---------------- 3. 成就墙入口 ----------------
 
     /**
-     * 搭第 3 块：我的创作（一行，右侧「管理 →」），点整行进剧本工坊。
+     * 搭第 3 块：成就墙入口卡片。
+     *
+     * <p>布局：左 3 枚预览勋章（{@link MedalView}）+ 中间「已解锁 X/28」+ 右侧「查看全部 →」，
+     * 点整张卡打开 {@link AchievementActivity}。按契约放在三格统计之后、「我的创作」之前。</p>
+     *
+     * <p><b>大字号处理：</b>预览勋章尺寸跟随字号但封顶 1.3 倍、右侧文字字号封顶 1.5 倍，
+     * 中间数字拆成「已解锁」/「X/28」两行（maxLines=2），保证「超大」档下
+     * 横排三列仍能放下、数字不被省略号吃掉。</p>
+     *
+     * @param page 页面竖排容器
+     */
+    private void buildAchievements(LinearLayout page) {
+        addToPage(page, sectionTitle("成就墙"), 0, 8);
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(R.drawable.px_panel);   // 和个人卡同一档像素面板
+        int p = SettingsStore.scaleBox(a, Ui.dp(a, 12));
+        card.setPadding(p, p, p, p);
+        card.setClickable(true);
+
+        // 左：3 枚预览勋章（优先展示已解锁的，refreshAchievements 里填真实数据）
+        LinearLayout medals = new LinearLayout(a);
+        medals.setOrientation(HORIZONTAL);
+        medals.setGravity(Gravity.CENTER_VERTICAL);
+        previewMedals = new MedalView[3];
+        int side = Math.round(Ui.dp(a, 30) * Math.min(1.3f, SettingsStore.fontScale(a)));
+        for (int i = 0; i < previewMedals.length; i++) {
+            MedalView mv = new MedalView(a);
+            previewMedals[i] = mv;
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(side, side);
+            if (i > 0) {
+                mlp.leftMargin = SettingsStore.scaleBox(a, Ui.dp(a, 4));
+            }
+            medals.addView(mv, mlp);
+        }
+        card.addView(medals);
+
+        // 中：已解锁数（拆两行，超大字号下也不省略数字）
+        tvAchvCount = Ui.text(a, "", 11, R.color.ink);
+        tvAchvCount.setMaxLines(2);
+        tvAchvCount.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);   // weight=1：吃掉剩余宽度
+        clp.leftMargin = SettingsStore.scaleBox(a, Ui.dp(a, 10));
+        card.addView(tvAchvCount, clp);
+
+        // 右：「查看全部 →」品牌色，提示可点
+        TextView all = oneLine(Ui.text(a, "查看全部 →", 10, R.color.brand));
+        all.setGravity(Gravity.END);
+        capTextSize(all, 10f, 15f);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        alp.leftMargin = SettingsStore.scaleBox(a, Ui.dp(a, 6));
+        all.setLayoutParams(alp);
+        card.addView(all);
+
+        card.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                a.startActivity(new Intent(a, AchievementActivity.class));
+                a.overridePendingTransition(R.anim.page_in, R.anim.page_out);   // 全 App 统一翻页动画
+            }
+        });
+        addToPage(page, card, 0, 16);
+    }
+
+    /**
+     * 刷新成就墙入口：已解锁数 + 3 枚预览勋章。
+     *
+     * <p>引擎数据读取失败时静默降级（显示 0/0、预览隐藏），绝不因为成就模块
+     * 让「我的」页崩掉——成就只是附加玩法。</p>
+     */
+    private void refreshAchievements() {
+        List<AchievementDef> all = new ArrayList<>();
+        try {
+            List<AchievementDef> loaded = AchievementEngine.all(a);
+            if (loaded != null) {
+                all = loaded;
+            }
+        } catch (RuntimeException e) {
+            all = new ArrayList<>();   // 读不到定义：下面按空数据降级
+        }
+        int total;
+        int unlocked;
+        try {
+            total = AchievementEngine.totalCount(a);
+            unlocked = AchievementEngine.unlockedCount(a);
+        } catch (RuntimeException e) {
+            total = all.size();
+            unlocked = 0;
+        }
+        if (total <= 0) {
+            total = all.size();
+        }
+        tvAchvCount.setText("已解锁\n" + unlocked + "/" + total);
+
+        if (previewMedals == null) {
+            return;
+        }
+        List<AchievementDef> picked = new ArrayList<>();
+        // 第一轮：已解锁的优先展示（墙上最先亮起来的那几枚）
+        for (AchievementDef d : all) {
+            if (picked.size() >= previewMedals.length) {
+                break;
+            }
+            if (d != null && safeUnlocked(d)) {
+                picked.add(d);
+            }
+        }
+        // 第二轮：不够 3 枚就用未解锁剪影补齐
+        for (AchievementDef d : all) {
+            if (picked.size() >= previewMedals.length) {
+                break;
+            }
+            if (d != null && !picked.contains(d)) {
+                picked.add(d);
+            }
+        }
+        for (int i = 0; i < previewMedals.length; i++) {
+            MedalView mv = previewMedals[i];
+            if (i < picked.size()) {
+                AchievementDef d = picked.get(i);
+                mv.setVisibility(View.VISIBLE);
+                mv.setAchievement(d, safeUnlocked(d));
+            } else {
+                mv.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    /** 单个成就是否已解锁；引擎异常时按未解锁显示（保守，不谎报） */
+    private boolean safeUnlocked(AchievementDef d) {
+        if (d == null || d.id == null) {
+            return false;
+        }
+        try {
+            return AchievementEngine.unlocked(a, d.id);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 再封一层字号上限：用于横排空间最紧的「查看全部 →」。
+     * 换算成 px 直接设置，避免被 BaseActivity 的 fontScale 二次乘大。
+     */
+    private void capTextSize(TextView tv, float baseSp, float maxSp) {
+        float scale = Math.min(1.5f, SettingsStore.fontScale(a));
+        float sp = Math.min(maxSp, baseSp * scale);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, sp * a.getResources().getDisplayMetrics().density);
+    }
+
+    // ---------------- 4. 反诈分析报告入口 ----------------
+
+    /**
+     * 搭第 4 块：反诈分析报告入口卡片（成就墙之后、我的创作之前）。
+     *
+     * <p>布局：左侧 120dp 迷你 {@link RadarChartView}（自动进入迷你模式、不画轴外文字）
+     * + 中间「综合分 62 · B」/「稳健成长型 · 8 局」+ 右侧「查看全部 →」，
+     * 点整张卡打开 {@link AnalysisReportActivity}。</p>
+     *
+     * <p><b>大字号处理：</b>迷你雷达按契约固定 120dp（不随字号放大，否则横排必挤爆）；
+     * 中间文字最多 2 行、右侧「查看全部 →」字号封顶 1.5 倍，保证「超大」档下不溢出卡片。</p>
+     *
+     * @param page 页面竖排容器
+     */
+    private void buildAnalysis(LinearLayout page) {
+        addToPage(page, sectionTitle("反诈分析报告"), 0, 8);
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(R.drawable.px_panel);
+        int p = SettingsStore.scaleBox(a, Ui.dp(a, 12));
+        card.setPadding(p, p, p, p);
+        card.setClickable(true);
+
+        // 左：迷你雷达（契约固定 120dp；有数据后 refreshAnalysis 填 Dim[]）
+        analysisRadar = new RadarChartView(a);
+        card.addView(analysisRadar, new LinearLayout.LayoutParams(Ui.dp(a, 120), Ui.dp(a, 120)));
+
+        // 中：综合分 + 等级 / 类型（weight=1 吃掉剩余宽度，最多 2 行）
+        LinearLayout info = new LinearLayout(a);
+        info.setOrientation(VERTICAL);
+        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        infoLp.leftMargin = SettingsStore.scaleBox(a, Ui.dp(a, 10));
+        info.setLayoutParams(infoLp);
+        tvAnalysisScore = Ui.text(a, "", 12, R.color.ink);
+        tvAnalysisScore.setMaxLines(2);
+        tvAnalysisScore.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(tvAnalysisScore);
+        tvAnalysisType = Ui.text(a, "", 9, R.color.ink_hint);
+        tvAnalysisType.setMaxLines(2);
+        tvAnalysisType.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(withTop(tvAnalysisType, 3));
+        card.addView(info);
+
+        // 右：「查看全部 →」品牌色，字号封顶 1.5 倍
+        TextView all = oneLine(Ui.text(a, "查看全部 →", 10, R.color.brand));
+        all.setGravity(Gravity.END);
+        capTextSize(all, 10f, 15f);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        alp.leftMargin = SettingsStore.scaleBox(a, Ui.dp(a, 6));
+        all.setLayoutParams(alp);
+        card.addView(all);
+
+        card.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                a.startActivity(new Intent(a, AnalysisReportActivity.class));
+                a.overridePendingTransition(R.anim.page_in, R.anim.page_out);   // 全 App 统一翻页动画
+            }
+        });
+        addToPage(page, card, 0, 16);
+    }
+
+    /**
+     * 刷新分析报告入口：拉一次 {@link AnalysisEngine#compute}，填迷你雷达与文字。
+     *
+     * <p>读失败/没有对局时降级成「暂无报告 / 完成一局后生成」，绝不因报告模块让「我的」页崩。</p>
+     */
+    private void refreshAnalysis() {
+        if (analysisRadar == null || tvAnalysisScore == null || tvAnalysisType == null) {
+            return;   // 卡片还没搭好（理论上不会发生：refresh 在构造末尾调）
+        }
+        AnalysisEngine.Report report = null;
+        try {
+            report = AnalysisEngine.compute(a);
+        } catch (RuntimeException e) {
+            report = null;   // 引擎异常：按空报告展示
+        }
+        if (report == null || report.empty || report.runCount <= 0) {
+            analysisRadar.setDims(null);
+            tvAnalysisScore.setText("暂无报告");
+            tvAnalysisType.setText("完成一局后生成");
+            return;
+        }
+        analysisRadar.setDims(report.dims);
+        tvAnalysisScore.setText("综合分 " + report.overall + " · " + safeStr(report.grade));
+        tvAnalysisType.setText(safeStr(report.typeLabel) + " · " + report.runCount + " 局");
+    }
+
+    /** null 安全字符串（engine 字段缺失时不让页面显示 "null"） */
+    private String safeStr(String s) {
+        return s == null ? "" : s;
+    }
+
+    // ---------------- 5. 我的创作 ----------------
+
+    /**
+     * 搭第 5 块：我的创作（一行，右侧「管理 →」），点整行进剧本工坊。
      *
      * @param page 页面竖排容器
      */
@@ -239,10 +529,10 @@ public class MineTabView extends LinearLayout {
         addToPage(page, card, 0, 0);
     }
 
-    // ---------------- 4. 设置与帮助 ----------------
+    // ---------------- 6. 设置与帮助 ----------------
 
     /**
-     * 搭第 4 块：设置与帮助的 5 行列表。
+     * 搭第 6 块：设置与帮助的 5 行列表。
      *
      * <p>5 行是同一个工厂方法 {@link #settingRow} 产出的，只有标题/当前值/点击行为不同：
      * 字体与字号 → 设置页；清除本地记录 → 确认弹窗；来源库 → 来源页；
@@ -258,7 +548,7 @@ public class MineTabView extends LinearLayout {
         settingsSection = list;   // 新手引导第 5 步要高亮这一整块
 
         // 第 1 行：字体与字号（右侧显示当前值，点进去是 SettingsActivity）
-        LinearLayout fontRow = settingRow("字体与字号", "");
+        LinearLayout fontRow = settingRow("显示设置", "");
         // 右侧那个显示"当前值"的 TextView 就是这一行的第 2 个子 View
         tvFontValue = (TextView) fontRow.getChildAt(1);
         fontRow.setOnClickListener(new OnClickListener() {
@@ -426,10 +716,10 @@ public class MineTabView extends LinearLayout {
         });
     }
 
-    // ---------------- 5. 页脚 ----------------
+    // ---------------- 7. 页脚 ----------------
 
     /**
-     * 搭第 5 块：一行页脚声明（教学演示、不收集个人信息）。
+     * 搭第 7 块：一行页脚声明（教学演示、不收集个人信息）。
      *
      * @param page 页面竖排容器
      */
@@ -467,6 +757,10 @@ public class MineTabView extends LinearLayout {
         // 字体当前值：先看用的是不是像素字体，再拼上字号档位标签（例如「大 1.3x」）
         tvFontValue.setText((Typefaces.isPixel(a) ? "像素" : "系统")
                 + " · " + SettingsStore.fontScaleLabel(a));
+        // 成就墙入口：已解锁数 + 预览勋章（在弹窗/成就墙页解锁后，回到本页就是最新状态）
+        refreshAchievements();
+        // 反诈分析报告入口：综合分/等级/类型 + 迷你雷达
+        refreshAnalysis();
     }
 
     /** 新手引导高亮用：设置与帮助整块 */

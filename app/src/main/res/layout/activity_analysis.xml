@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    反诈能力分析报告布局（AnalysisReportActivity 使用）。
+
+    结构：
+      ① 顶部返回行：「← 返回」+ 标题「反诈分析报告」；
+      ② 副标题（动态）：基于已完成的 N 局剧本 · 更新于今天；
+      ③ ll_content：有数据时的内容容器，由 Activity 按顺序动态 add：
+         综合卡 → 能力雷达（RadarChartView）→ 六维明细 → 最近 5 局趋势
+         → 下一步建议；全部内容用代码拼是因为分数/维度/趋势条数都来自
+         engine 的 AnalysisEngine.Report，且要按字号放大内边距；
+      ④ ll_empty：空状态容器（0 局）：占位雷达 + 「先完成一局，报告就会长出来」
+         + 「去玩一局」按钮；
+      ⑤ 页脚隐私说明：两种状态都显示。
+
+    为什么雷达/柱状图不进 XML：它们是自绘 View（RadarChartView）或按数据动态
+    生成的像素方块柱，写死在 XML 里既没法传数据，也没法适配「超大」字号。
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sv_root"
+    android:layout_width="match_parent"
+    android:background="@color/paper"
+    android:fillViewport="true"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/ll_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- 顶部：返回 + 标题 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.example.antifraud.ui.PTextView
+                android:id="@+id/btn_back"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="4dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="10dp"
+                android:text="← 返回"
+                android:textColor="@color/ink_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="反诈分析报告"
+                android:textColor="@color/ink"
+                android:textSize="18sp" />
+
+        </LinearLayout>
+
+        <!-- 副标题：基于已完成的 N 局剧本 · 更新于今天（Activity 动态填） -->
+        <TextView
+            android:id="@+id/tv_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/ink_hint"
+            android:textSize="9sp" />
+
+        <!-- 副标题下的分隔线（和预览稿一致） -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginTop="10dp"
+            android:background="@color/divider" />
+
+        <!-- 有数据时的内容容器：由 Activity 依次 add 综合卡/雷达/明细/趋势/建议 -->
+        <LinearLayout
+            android:id="@+id/ll_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical" />
+
+        <!-- 空状态：0 局时显示（占位雷达 + 引导文案 + 去玩一局） -->
+        <LinearLayout
+            android:id="@+id/ll_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.example.antifraud.ui.RadarChartView
+                android:id="@+id/radar_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/tv_empty_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="先完成一局，报告就会长出来"
+                android:textColor="@color/ink"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:text="完成任意一本反诈剧本后，回到这里就能看到你的六维能力雷达、趋势和改进建议。"
+                android:textColor="@color/ink_hint"
+                android:textSize="10sp" />
+
+            <!-- 「去玩一局」：点击直接返回「我的」页（用户再切到剧本页选一本） -->
+            <TextView
+                android:id="@+id/btn_play"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:minHeight="38dp"
+                android:text="去玩一局"
+                android:textColor="@color/on_brand"
+                android:textSize="12sp"
+                android:background="@drawable/px_button" />
+
+        </LinearLayout>
+
+        <!-- 页脚隐私说明：两种状态都显示（全本机、零权限、零联网） -->
+        <TextView
+            android:id="@+id/tv_privacy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:text="数据只存本机，随游玩自动更新 · 不联网 · 不申请权限 · 不上传"
+            android:textColor="@color/ink_hint"
+            android:textSize="9sp" />
+
+    </LinearLayout>
+</ScrollView>

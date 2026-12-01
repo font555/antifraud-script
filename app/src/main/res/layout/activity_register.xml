@@ -99,7 +99,7 @@
                 android:gravity="center"
                 android:padding="15dp"
                 android:text="进入书库"
-                android:textColor="@color/white"
+                android:textColor="@color/on_brand"
                 android:textSize="19sp" />
 
             <!-- 次按钮：跳过注册，用默认身份"同学"（头像 0）直接放行。

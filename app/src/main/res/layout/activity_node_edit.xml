@@ -63,7 +63,7 @@
                 android:paddingEnd="16dp"
                 android:paddingBottom="8dp"
                 android:text="保存节点"
-                android:textColor="@color/white"
+                android:textColor="@color/on_brand"
                 android:textSize="12sp" />
         </LinearLayout>
 

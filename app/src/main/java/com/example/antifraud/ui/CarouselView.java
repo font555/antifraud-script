@@ -496,14 +496,14 @@ public class CarouselView extends FrameLayout {
         LinearLayout top = new LinearLayout(activity);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView chip = Ui.text(activity, "反诈口诀", 9, R.color.white);
+        TextView chip = Ui.text(activity, "反诈口诀", 9, R.color.on_brand);
         chip.setBackground(pixelBox(activity.getColor(R.color.brand), true));
         chip.setPadding(box(6), vBox(2), box(6), vBox(2));
         top.addView(chip);
         // weight=1 的空 View 吃掉中间剩余空间，把右侧角标推到最右边
         View spacer = new View(activity);
         top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        TextView badge = Ui.text(activity, "必背", 8, R.color.brand_deep);
+        TextView badge = Ui.text(activity, "必背", 8, R.color.brand_text);
         badge.setBackground(pixelBox(activity.getColor(R.color.brand_soft), true));
         badge.setPadding(box(5), vBox(2), box(5), vBox(2));
         top.addView(badge);
@@ -532,7 +532,7 @@ public class CarouselView extends FrameLayout {
         }
 
         // 底部提示：告诉用户整张卡可点，点开能看全部 8 句
-        TextView more = Ui.text(activity, "点开看全部 8 句解释 →", 9, R.color.brand_deep);
+        TextView more = Ui.text(activity, "点开看全部 8 句解释 →", 9, R.color.brand_text);
         more.setPadding(0, vBox(7), 0, 0);
         card.addView(more);
 
@@ -589,7 +589,7 @@ public class CarouselView extends FrameLayout {
         top.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView chip = Ui.text(activity, p.tag.isEmpty() ? "案例" : p.tag, 9,
-                R.color.brand_deep);
+                R.color.brand_text);
         chip.setBackground(pixelBox(activity.getColor(R.color.brand_soft), true));
         chip.setPadding(box(6), vBox(2), box(6), vBox(2));
         chip.setMaxLines(1);
@@ -601,7 +601,7 @@ public class CarouselView extends FrameLayout {
         View spacer = new View(activity);
         top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        TextView badge = Ui.text(activity, "真实案例", 8, R.color.white);
+        TextView badge = Ui.text(activity, "真实案例", 8, R.color.on_brand);
         badge.setBackground(pixelBox(activity.getColor(R.color.brand), true));
         badge.setPadding(box(5), vBox(2), box(5), vBox(2));
         badge.setMaxLines(1);
@@ -791,7 +791,13 @@ public class CarouselView extends FrameLayout {
     /** 刷新指示点颜色：当前页用品牌红（brand），其余用浅线色（line） */
     private void updateDots(int index) {
         for (int i = 0; i < dots.size(); i++) {
-            int color = activity.getColor(i == index ? R.color.brand : R.color.line);
+            int color;
+            if (Ui.isNight(activity)) {
+                // 千禧 millennium：深色下激活点用薄荷绿 on、其余用 print 灰（line 在炭灰上太暗）
+                color = activity.getColor(i == index ? R.color.mil_on : R.color.ink_hint);
+            } else {
+                color = activity.getColor(i == index ? R.color.brand : R.color.line);
+            }
             dots.get(i).setBackground(pixelBox(color, false));
         }
     }

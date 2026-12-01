@@ -11,6 +11,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
 import com.example.antifraud.engine.ScriptRepository;
 import com.example.antifraud.engine.SettingsStore;
 import com.example.antifraud.model.CaseSource;
@@ -215,6 +216,8 @@ public class SourcesActivity extends BaseActivity {
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("source", text));
             Toast.makeText(this, "已复制图片原页面链接", Toast.LENGTH_SHORT).show();
+            // 成就埋点：来源页每成功复制一条来源记一次（按点击计数，不按条目去重）
+            AchievementEngine.countSourceTouch(this);
         }
     }
 
@@ -274,6 +277,8 @@ public class SourcesActivity extends BaseActivity {
                     // 用"case_source"作标签，和配图说明的"source"区分开
                     cm.setPrimaryClip(ClipData.newPlainText("case_source", c.url));
                     Toast.makeText(SourcesActivity.this, "已复制来源链接", Toast.LENGTH_SHORT).show();
+                    // 成就埋点：来源卡片点击复制链接也算一次来源查阅
+                    AchievementEngine.countSourceTouch(SourcesActivity.this);
                 }
             }
         });

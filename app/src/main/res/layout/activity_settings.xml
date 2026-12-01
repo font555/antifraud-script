@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    设置页布局（SettingsActivity 使用）：字体、字号等偏好设置，只在本机保存。
+    设置页布局（SettingsActivity 使用）：字体、字号、主题等偏好设置，只在本机保存。
 
     结构：
       顶部一行是"← 返回"（btn_back）；
       下面 ll_root 是一个空容器，SettingsActivity 会在里面按顺序动态添加
-      两张卡片：①"字体样式"（像素字体 / 系统字体）②"字号大小"
-      （标准 1.0 / 大 1.3 / 特大 1.7 / 超大 2.1 四档，用 FlowLayout 自动折行）。
+      三张卡片：①"字体样式"（像素字体 / 系统字体）②"字号大小"
+      （标准 1.0 / 大 1.3 / 特大 1.7 / 超大 2.1 四档）③"主题"（跟随系统 / 浅色 / 深色），
+      后两张用 FlowLayout 自动折行，超大字号下也不会把选项挤出屏幕。
 
-    为什么要动态生成：字号档位和可选项数量由 SettingsStore 的 SCALE_ 常量决定，
+    为什么要动态生成：字号档位、主题选项数量都由 SettingsStore 的常量决定，
     写死在 XML 里以后加档位就得同时改 Java 和布局，容易漏。
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"

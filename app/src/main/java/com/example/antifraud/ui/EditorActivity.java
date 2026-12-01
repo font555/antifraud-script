@@ -33,6 +33,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.antifraud.R;
+import com.example.antifraud.engine.AchievementEngine;
 import com.example.antifraud.engine.ScriptRepository;
 import com.example.antifraud.engine.ScriptStore;
 import com.example.antifraud.model.Category;
@@ -218,8 +219,8 @@ public class EditorActivity extends BaseActivity {
             // 当前分类 == 这个 chip 的分类，就算「选中」
             boolean sel = c.id.equals(category);
             // 选中：白字 + 实心按钮背景；未选中：黑字 + 浅色选项背景
-            chip.setTextColor(getColor(sel ? R.color.white : R.color.ink));
-            chip.setBackgroundResource(sel ? R.drawable.px_button : R.drawable.px_option);
+            chip.setTextColor(getColor(sel ? R.color.on_brand : R.color.ink));
+            chip.setBackgroundResource(Ui.selectable(this, sel));
             // 点击事件里要用到分类 id，先存成 final 局部变量（匿名内部类只能读 final）
             final String cid = c.id;
             chip.setOnClickListener(new View.OnClickListener() {
@@ -373,6 +374,10 @@ public class EditorActivity extends BaseActivity {
         boolean ok = ScriptStore.saveUser(this, script);
         if (!ok) {
             Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
+        } else {
+            // 成就埋点：保存成功算「保存过一本自己写的剧本」。
+            // 同一本剧本反复保存只算一本（引擎按 script.id 去重），不会刷成就。
+            AchievementEngine.countStudioSave(this, script.id);
         }
         return ok;
     }

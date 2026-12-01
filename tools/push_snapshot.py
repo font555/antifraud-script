@@ -31,7 +31,7 @@ import urllib.request
 # ROOT : 本地仓库根目录。API 请求里的路径都是相对它来拼的。
 # REPO : GitHub 上的仓库全名（用户名/仓库名）。
 # API  : GitHub REST API 的根地址，所有接口路径都拼在它后面。
-ROOT = r"C:\Users\Lecoo\Desktop\antifraud-script"  # 本地仓库根目录
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根目录（本文件在 tools/ 下）
 REPO = "font555/antifraud-script"  # 目标仓库
 API = "https://api.github.com"  # API 根地址
 
@@ -198,9 +198,13 @@ def main():
                 continue
         except UnicodeDecodeError:
             pass
-        entries.append({"path": rel, "mode": "100644", "type": "blob",
-                        "content": base64.b64encode(raw).decode("ascii"),
-                        "encoding": "base64"})
+        # 注意：Git Trees API 的 entry 不支持 encoding 字段（只有 Blobs API 支持）。
+        # 直接在 tree entry 里塞 base64 字符串，会把图片/二进制文件写成 base64 文本
+        #（v6.1 公开仓库曾因此把 43 个图片和 gradle-wrapper.jar 写成 base64，见 git 历史修复提交）。
+        # 所以二进制一律先单独建 blob，再在 tree 里引用它的 sha。
+        blob = api("POST", f"/repos/{REPO}/git/blobs",
+                   {"content": base64.b64encode(raw).decode("ascii"), "encoding": "base64"})
+        entries.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob["sha"]})
 
     # 分块建树：每块累计不超过约 600KB 原文，用 base_tree 串起来
     # 第四步：分块建树。

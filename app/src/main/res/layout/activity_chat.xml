@@ -38,7 +38,7 @@
             android:layout_height="wrap_content"
             android:paddingEnd="10dp"
             android:text="←"
-            android:textColor="@color/paper"
+            android:textColor="@color/on_header_soft"
             android:textSize="21sp" />
 
         <!-- 中间一列：上面是剧本标题（超长省略号），下面是"第 N 幕" -->
@@ -54,7 +54,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/white"
+                android:textColor="@color/on_header"
                 android:textSize="18sp" />
 
             <!-- 幕次文字：由 ChatActivity 根据节点的 stage 字段填充，例如"第 2 幕 / 共 5 幕" -->
@@ -63,7 +63,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:textColor="@color/paper_dark"
+                android:textColor="@color/on_header_hint"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -91,7 +91,7 @@
                 android:paddingStart="8dp"
                 android:paddingEnd="4dp"
                 android:text="@string/restart"
-                android:textColor="@color/paper_dark"
+                android:textColor="@color/on_header_hint"
                 android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
@@ -105,8 +105,8 @@
         android:layout_height="6dp"
         android:max="5"
         android:progress="1"
-        android:progressTint="@color/gold"
-        android:progressBackgroundTint="@color/paper_dark" />
+        android:progressTint="@color/progress"
+        android:progressBackgroundTint="@color/progress_track" />
 
     <!-- 消息滚动区：高度 0dp + weight=1 表示占满顶栏与选项区之间的全部剩余空间，
          新消息进来时自动滚到底部（fillViewport 保证内容少时也不会缩扁） -->

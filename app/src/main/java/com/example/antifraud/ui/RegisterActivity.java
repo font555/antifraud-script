@@ -109,7 +109,7 @@ public class RegisterActivity extends BaseActivity {
             int bp = SettingsStore.scaleBox(this, Ui.dp(this, 3));
             box.setPadding(bp, bp, bp, bp);   // 内边距 3dp，选中时这圈就是高亮边
             // 选中用主题色实心（px_button），未选中用白纸（px_paper）
-            box.setBackgroundResource(idx == selected ? R.drawable.px_button : R.drawable.px_paper);
+            box.setBackgroundResource(idx == selected ? Ui.selectable(this, true) : R.drawable.px_paper);
 
             AvatarView av = new AvatarView(this);
             av.setAvatar(avatarColor(idx), idx);   // 底色 + 造型编号
@@ -138,8 +138,8 @@ public class RegisterActivity extends BaseActivity {
     /**
      * 六个头像的底色，和聊天页的配色保持一致。
      *
-     * <p>用 {@code index % colors.length} 取模：调用方传任何下标都不会越界，
-     * 负下标用 {@code Math.max(0, index)} 兜住。</p>
+     * <p>深色模式下由 {@link Ui#accent} 统一提亮（暖炭木底上深色头像会看不清）；
+     * 浅色模式原样返回，和改造前一致。</p>
      *
      * @param index 头像序号（0–5）
      * @return 一个不透明颜色值（ARGB）
@@ -148,7 +148,7 @@ public class RegisterActivity extends BaseActivity {
         int[] colors = {
                 0xFFE4572E, 0xFF3F7FA6, 0xFFE9B44C, 0xFF4E7B3A, 0xFF8E5B8F, 0xFF3C7A89
         };
-        return colors[Math.max(0, index) % colors.length];
+        return Ui.accent(this, colors[Math.max(0, index) % colors.length]);
     }
 
     /**

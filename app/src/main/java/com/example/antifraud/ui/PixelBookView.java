@@ -7,6 +7,8 @@ import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.View;
 
+import com.example.antifraud.R;
+
 /**
  * 像素风书本封面：纯 Canvas 绘制，不依赖任何图片资源。
  *
@@ -29,34 +31,49 @@ import android.view.View;
  */
 public class PixelBookView extends View {
 
-    /** 书本外框色：深咖啡色，比正文的墨色更暖一点，像旧书的硬壳 */
-    private static final int BORDER = Color.parseColor("#4A3222");
-    /** 页边色：米黄色，用来画右侧露出来的书页 */
-    private static final int PAGE = Color.parseColor("#F6E7C6");
-    /** 深墨色：图标描边、书名字影、装饰块的底色 */
-    private static final int INK_SOFT = Color.parseColor("#2E1F14");
-    /** 奶白色：图标底托、书名正字，是封面里最亮的一块，用来「跳出来」 */
-    private static final int CREAM = Color.parseColor("#FFF6DC");
-    /** 金色：金币图标和钱袋用，象征钱 */
-    private static final int GOLD = Color.parseColor("#E9B44C");
-    /** 暗金色：预留的深一档金色（当前未在绘制里使用，保留给以后的金色描边） */
-    private static final int GOLD_DEEP = Color.parseColor("#B8842A");
+    /**
+     * 书本画布用到的固定颜色：全部从 res/values(-night)/colors.xml 取（book_ 开头的 token）。
+     *
+     * <p>这些颜色（外框、页边、墨影、奶白、金色）在深色模式下会更暗/更暖一档，
+     * 和暖炭木背景融在一起；具体数值见 values-night/colors.xml，浅色下与改造前一致。</p>
+     */
+    private int border;   // 书本外框色：深咖啡色，像旧书的硬壳
+    private int page;     // 页边色：右侧露出来的书页
+    private int inkSoft;  // 深墨色：图标描边、书名字影、装饰块底色
+    private int cream;    // 奶白色：图标底托、书名正字，封面里最亮的一块
+    private int gold;     // 金色：金币图标和钱袋用
 
     /** 封面主色：由剧本分类决定，默认品牌橙红 */
-    private int coverColor = Color.parseColor("#E4572E");
+    private int coverColor;
     /** 书名：显示在封面下半部分，最多取前 6 个字，超过就截断 */
     private String title = "反诈";
     /** 图标关键字：决定画哪一个小图标，只看第一个字（游/单/服/法/贷/其它） */
     private String iconKey = "反诈";
     private final Paint paint = new Paint();   // 像素风：不抗锯齿，硬边
 
+    /**
+     * 从主题资源里取画布颜色。两个构造器都调用，保证代码 new 与 XML inflate 一致。
+     *
+     * @param c 控件所在的 Context（已带当前主题 Configuration）
+     */
+    private void initColors(Context c) {
+        border = c.getColor(R.color.book_border);
+        page = c.getColor(R.color.book_page);
+        inkSoft = c.getColor(R.color.book_ink);
+        cream = c.getColor(R.color.book_cream);
+        gold = c.getColor(R.color.book_gold);
+        coverColor = c.getColor(R.color.book_cover);
+    }
+
     /** 代码里 new 出来的构造器（首页书架给每一本书都用这个） */
     public PixelBookView(Context c) {
         super(c);
+        initColors(c);
     }
 
     public PixelBookView(Context c, AttributeSet a) {
         super(c, a);
+        initColors(c);
     }
 
     /** 兼容旧调用：只给一个字时，书名和图标都用它 */
@@ -112,7 +129,7 @@ public class PixelBookView extends View {
 
         // 2. 深色外框：铺满整块（比封面大一圈），因为后面封面会盖住中间，只剩一圈边
         //    所以最终看到的是左上那圈深咖啡色的硬壳，右下被投影盖住
-        paint.setColor(BORDER);
+        paint.setColor(border);
         canvas.drawRect(0, 0, w - u * 0.7f, h - u * 0.7f, paint);
 
         // 3. 封面主体：剧本分类色的大色块，是整本书最显眼的部分
@@ -128,7 +145,7 @@ public class PixelBookView extends View {
         canvas.drawRect(u * 1.9f, top + u * 0.4f, u * 2.1f, bottom - u * 0.4f, paint);
 
         // 5. 页边（右侧米色 + 横线）：模拟合上的书右侧露出的那叠纸
-        paint.setColor(PAGE);
+        paint.setColor(page);
         canvas.drawRect(w - u * 1.6f, u * 0.7f, w - u * 0.9f, h - u * 1.6f, paint);
         //    页边里等距画 5 条极淡的横线（13% 黑），当成一页一页的纸缝
         paint.setColor(0x22000000);
@@ -158,11 +175,11 @@ public class PixelBookView extends View {
         float iconSize = u * 2.4f;           // 图标本身的大小
         float tileHalf = iconSize * 0.86f;   // 底托半边长（比图标略大，四周留一点边）
         //    底托外圈：深墨色，比米色底托再大 0.12u，形成一圈描边
-        paint.setColor(INK_SOFT);
+        paint.setColor(inkSoft);
         canvas.drawRect(iconCx - tileHalf - u * 0.12f, iconCy - tileHalf - u * 0.12f,
                 iconCx + tileHalf + u * 0.12f, iconCy + tileHalf + u * 0.12f, paint);
         //    底托主体：奶白色方块，是一张贴在封面上的「标签纸」
-        paint.setColor(CREAM);
+        paint.setColor(cream);
         canvas.drawRect(iconCx - tileHalf, iconCy - tileHalf,
                 iconCx + tileHalf, iconCy + tileHalf, paint);
         //    底托下缘：封面主色的 92% 淡版本，一条厚度 0.22u 的暗边，做出纸片厚度
@@ -256,10 +273,10 @@ public class PixelBookView extends View {
         float baseY = topY - fm.ascent;
         float shadow = Math.max(1f, u * 0.16f);   // 投影偏移：约 1/6 个像素单位，最小 1px
         // 第一遍：深墨色，整体往右下偏移 shadow，形成硬边投影
-        paint.setColor(INK_SOFT);
+        paint.setColor(inkSoft);
         canvas.drawText(text, cx + shadow, baseY + shadow, paint);
         // 第二遍：奶白色正字盖上去，只露出右下的深色边
-        paint.setColor(CREAM);
+        paint.setColor(cream);
         canvas.drawText(text, cx, baseY, paint);
     }
 
@@ -304,20 +321,20 @@ public class PixelBookView extends View {
         float w = s * 1.15f;    // 手柄总宽：比图标框略宽，显得饱满
         float h = s * 0.56f;    // 手柄总高：扁的
         // 机身外圈：深墨色深色底
-        block(canvas, cx - w / 2f, cy - h / 2f, w, h, INK_SOFT);
+        block(canvas, cx - w / 2f, cy - h / 2f, w, h, inkSoft);
         // 机身内部：四边各缩进 0.3u 的奶白色，露出深色描边
-        block(canvas, cx - w / 2f + u * 0.3f, cy - h / 2f + u * 0.3f, w - u * 0.6f, h - u * 0.6f, CREAM);
+        block(canvas, cx - w / 2f + u * 0.3f, cy - h / 2f + u * 0.3f, w - u * 0.6f, h - u * 0.6f, cream);
         // 左十字键
         //   先画横的一笔（中心偏左），再画竖的一笔，两笔交叉成「十」
-        block(canvas, cx - w * 0.30f, cy - u * 0.18f, u * 0.9f, u * 0.36f, INK_SOFT);
-        block(canvas, cx - w * 0.30f + u * 0.27f, cy - u * 0.45f, u * 0.36f, u * 0.9f, INK_SOFT);
+        block(canvas, cx - w * 0.30f, cy - u * 0.18f, u * 0.9f, u * 0.36f, inkSoft);
+        block(canvas, cx - w * 0.30f + u * 0.27f, cy - u * 0.45f, u * 0.36f, u * 0.9f, inkSoft);
         // 右按键
         //   两个 0.34u 的小方块，用封面主色（在奶白机身里刚好跳出来）
         block(canvas, cx + w * 0.16f, cy - u * 0.40f, u * 0.34f, u * 0.34f, coverColor);
         block(canvas, cx + w * 0.16f + u * 0.42f, cy - u * 0.05f, u * 0.34f, u * 0.34f, coverColor);
         // 两侧握把：机身左右各伸出一条 0.35u 宽的深色竖条，往下拉出握把的感觉
-        block(canvas, cx - w / 2f - u * 0.25f, cy - u * 0.05f, u * 0.35f, h * 0.9f, INK_SOFT);
-        block(canvas, cx + w / 2f - u * 0.10f, cy - u * 0.05f, u * 0.35f, h * 0.9f, INK_SOFT);
+        block(canvas, cx - w / 2f - u * 0.25f, cy - u * 0.05f, u * 0.35f, h * 0.9f, inkSoft);
+        block(canvas, cx + w / 2f - u * 0.10f, cy - u * 0.05f, u * 0.35f, h * 0.9f, inkSoft);
     }
 
     /**
@@ -328,18 +345,18 @@ public class PixelBookView extends View {
     private void drawCoins(Canvas canvas, float cx, float cy, float s, float u) {
         float c = s * 0.42f;   // 单枚金币的边长
         // 下层左侧那枚：深色底 + 金色内芯
-        block(canvas, cx - s * 0.52f, cy + u * 0.25f, c, c * 0.75f, INK_SOFT);
-        block(canvas, cx - s * 0.46f, cy + u * 0.30f, c * 0.84f, c * 0.55f, GOLD());
+        block(canvas, cx - s * 0.52f, cy + u * 0.25f, c, c * 0.75f, inkSoft);
+        block(canvas, cx - s * 0.46f, cy + u * 0.30f, c * 0.84f, c * 0.55f, gold);
         // 下层右侧那枚：结构同上，水平镜像
-        block(canvas, cx + s * 0.06f, cy + u * 0.25f, c, c * 0.75f, INK_SOFT);
-        block(canvas, cx + s * 0.12f, cy + u * 0.30f, c * 0.84f, c * 0.55f, GOLD());
+        block(canvas, cx + s * 0.06f, cy + u * 0.25f, c, c * 0.75f, inkSoft);
+        block(canvas, cx + s * 0.12f, cy + u * 0.30f, c * 0.84f, c * 0.55f, gold);
         // 上层那枚：位置抬高，压住下面两枚的缝
-        block(canvas, cx - s * 0.23f, cy - u * 0.42f, c, c * 0.75f, INK_SOFT);
-        block(canvas, cx - s * 0.17f, cy - u * 0.37f, c * 0.84f, c * 0.55f, GOLD());
+        block(canvas, cx - s * 0.23f, cy - u * 0.42f, c, c * 0.75f, inkSoft);
+        block(canvas, cx - s * 0.17f, cy - u * 0.37f, c * 0.84f, c * 0.55f, gold);
         // 金币上的"¥"横杠
         //   两横是「￥」的横笔，位置落在最上面那枚金币的中心
-        block(canvas, cx - s * 0.08f, cy - u * 0.14f, u * 0.55f, u * 0.12f, INK_SOFT);
-        block(canvas, cx - s * 0.02f, cy - u * 0.28f, u * 0.12f, u * 0.42f, INK_SOFT);
+        block(canvas, cx - s * 0.08f, cy - u * 0.14f, u * 0.55f, u * 0.12f, inkSoft);
+        block(canvas, cx - s * 0.02f, cy - u * 0.28f, u * 0.12f, u * 0.42f, inkSoft);
     }
 
     /**
@@ -350,19 +367,19 @@ public class PixelBookView extends View {
         float w = s * 0.95f;
         float h = s * 0.85f;
         // 头梁：最上面一条 0.42u 厚的深色横条
-        block(canvas, cx - w / 2f, cy - h / 2f, w, u * 0.42f, INK_SOFT);
+        block(canvas, cx - w / 2f, cy - h / 2f, w, u * 0.42f, inkSoft);
         //   头梁两端往下的两根短竖杆，把横梁接成「冂」形
-        block(canvas, cx - w / 2f, cy - h / 2f + u * 0.2f, u * 0.36f, h * 0.55f, INK_SOFT);
-        block(canvas, cx + w / 2f - u * 0.36f, cy - h / 2f + u * 0.2f, u * 0.36f, h * 0.55f, INK_SOFT);
+        block(canvas, cx - w / 2f, cy - h / 2f + u * 0.2f, u * 0.36f, h * 0.55f, inkSoft);
+        block(canvas, cx + w / 2f - u * 0.36f, cy - h / 2f + u * 0.2f, u * 0.36f, h * 0.55f, inkSoft);
         // 耳罩
         //   左边：深色外框 + 里面一小块封面色（当作耳罩上的装饰灯）
-        block(canvas, cx - w / 2f - u * 0.2f, cy - h * 0.12f, u * 0.75f, h * 0.5f, INK_SOFT);
+        block(canvas, cx - w / 2f - u * 0.2f, cy - h * 0.12f, u * 0.75f, h * 0.5f, inkSoft);
         block(canvas, cx - w / 2f - u * 0.02f, cy - h * 0.04f, u * 0.45f, h * 0.34f, coverColor);
         //   右边：结构镜像
-        block(canvas, cx + w / 2f - u * 0.55f, cy - h * 0.12f, u * 0.75f, h * 0.5f, INK_SOFT);
+        block(canvas, cx + w / 2f - u * 0.55f, cy - h * 0.12f, u * 0.75f, h * 0.5f, inkSoft);
         block(canvas, cx + w / 2f - u * 0.43f, cy - h * 0.04f, u * 0.45f, h * 0.34f, coverColor);
         // 麦克风：从左耳罩往右伸出来的一根细横杆，像客服头上的麦
-        block(canvas, cx - w / 2f - u * 0.1f, cy + h * 0.30f, w * 0.55f, u * 0.18f, INK_SOFT);
+        block(canvas, cx - w / 2f - u * 0.1f, cy + h * 0.30f, w * 0.55f, u * 0.18f, inkSoft);
     }
 
     /**
@@ -375,14 +392,14 @@ public class PixelBookView extends View {
         float w = s * 0.95f;
         // 上宽下尖的盾牌：用 4 行矩形拼
         //   第 1 行：整宽，盾牌最上面那条边
-        block(canvas, cx - w / 2f, cy - s * 0.42f, w, s * 0.30f, INK_SOFT);
+        block(canvas, cx - w / 2f, cy - s * 0.42f, w, s * 0.30f, inkSoft);
         //   第 2 行：收窄到 80%，开始往下收
-        block(canvas, cx - w * 0.40f, cy - s * 0.12f, w * 0.80f, s * 0.26f, INK_SOFT);
+        block(canvas, cx - w * 0.40f, cy - s * 0.12f, w * 0.80f, s * 0.26f, inkSoft);
         //   第 3 行：再收到 52%，收成尖底
-        block(canvas, cx - w * 0.26f, cy + s * 0.14f, w * 0.52f, s * 0.22f, INK_SOFT);
+        block(canvas, cx - w * 0.26f, cy + s * 0.14f, w * 0.52f, s * 0.22f, inkSoft);
         // 内部米色：比深色形状各缩进 0.22u，露出深色描边
-        block(canvas, cx - w / 2f + u * 0.22f, cy - s * 0.42f + u * 0.22f, w - u * 0.44f, s * 0.24f, CREAM);
-        block(canvas, cx - w * 0.40f + u * 0.22f, cy - s * 0.12f + u * 0.22f, w * 0.80f - u * 0.44f, s * 0.20f, CREAM);
+        block(canvas, cx - w / 2f + u * 0.22f, cy - s * 0.42f + u * 0.22f, w - u * 0.44f, s * 0.24f, cream);
+        block(canvas, cx - w * 0.40f + u * 0.22f, cy - s * 0.12f + u * 0.22f, w * 0.80f - u * 0.44f, s * 0.20f, cream);
         // 中间五角星：用「横竖两笔 + 一个方块」拼出简化星，颜色用封面主色
         block(canvas, cx - u * 0.14f, cy - s * 0.30f, u * 0.28f, u * 0.28f, coverColor);
         block(canvas, cx - u * 0.38f, cy - s * 0.22f, u * 0.76f, u * 0.20f, coverColor);
@@ -396,18 +413,18 @@ public class PixelBookView extends View {
         float w = s * 0.9f;
         // 袋身：上窄下宽
         //   上面一段（袋口附近）窄一些
-        block(canvas, cx - w * 0.26f, cy - s * 0.16f, w * 0.52f, s * 0.24f, INK_SOFT);
+        block(canvas, cx - w * 0.26f, cy - s * 0.16f, w * 0.52f, s * 0.24f, inkSoft);
         //   下面一段（袋肚）宽到 80%
-        block(canvas, cx - w * 0.40f, cy + s * 0.08f, w * 0.80f, s * 0.26f, INK_SOFT);
+        block(canvas, cx - w * 0.40f, cy + s * 0.08f, w * 0.80f, s * 0.26f, inkSoft);
         //   两段各自的金色内芯，四边各缩进 0.18u
-        block(canvas, cx - w * 0.26f + u * 0.18f, cy - s * 0.16f + u * 0.18f, w * 0.52f - u * 0.36f, s * 0.18f, GOLD());
-        block(canvas, cx - w * 0.40f + u * 0.18f, cy + s * 0.08f + u * 0.18f, w * 0.80f - u * 0.36f, s * 0.18f, GOLD());
+        block(canvas, cx - w * 0.26f + u * 0.18f, cy - s * 0.16f + u * 0.18f, w * 0.52f - u * 0.36f, s * 0.18f, gold);
+        block(canvas, cx - w * 0.40f + u * 0.18f, cy + s * 0.08f + u * 0.18f, w * 0.80f - u * 0.36f, s * 0.18f, gold);
         // 袋口绳：袋口上方两道深色短条（一道横、一道竖），像扎紧的绳头
-        block(canvas, cx - w * 0.14f, cy - s * 0.30f, w * 0.28f, u * 0.22f, INK_SOFT);
-        block(canvas, cx - w * 0.06f, cy - s * 0.40f, w * 0.12f, u * 0.20f, INK_SOFT);
+        block(canvas, cx - w * 0.14f, cy - s * 0.30f, w * 0.28f, u * 0.22f, inkSoft);
+        block(canvas, cx - w * 0.06f, cy - s * 0.40f, w * 0.12f, u * 0.20f, inkSoft);
         // ¥：横竖两笔，落在袋肚中心
-        block(canvas, cx - u * 0.26f, cy - u * 0.02f, u * 0.52f, u * 0.12f, INK_SOFT);
-        block(canvas, cx - u * 0.06f, cy - u * 0.22f, u * 0.12f, u * 0.44f, INK_SOFT);
+        block(canvas, cx - u * 0.26f, cy - u * 0.02f, u * 0.52f, u * 0.12f, inkSoft);
+        block(canvas, cx - u * 0.06f, cy - u * 0.22f, u * 0.12f, u * 0.44f, inkSoft);
     }
 
     /**
@@ -418,22 +435,17 @@ public class PixelBookView extends View {
         float w = s * 0.86f;
         float h = s * 0.94f;
         // 脸框外圈：深墨色底
-        block(canvas, cx - w / 2f, cy - h / 2f, w, h, INK_SOFT);
+        block(canvas, cx - w / 2f, cy - h / 2f, w, h, inkSoft);
         // 脸框内部：四边缩进 0.22u 的奶白色
-        block(canvas, cx - w / 2f + u * 0.22f, cy - h / 2f + u * 0.22f, w - u * 0.44f, h - u * 0.44f, CREAM);
+        block(canvas, cx - w / 2f + u * 0.22f, cy - h / 2f + u * 0.22f, w - u * 0.44f, h - u * 0.44f, cream);
         // 眼睛：两个 0.62u × 0.34u 的深色横条，左右对称
-        block(canvas, cx - w * 0.30f, cy - h * 0.16f, u * 0.62f, u * 0.34f, INK_SOFT);
-        block(canvas, cx + w * 0.12f, cy - h * 0.16f, u * 0.62f, u * 0.34f, INK_SOFT);
+        block(canvas, cx - w * 0.30f, cy - h * 0.16f, u * 0.62f, u * 0.34f, inkSoft);
+        block(canvas, cx + w * 0.12f, cy - h * 0.16f, u * 0.62f, u * 0.34f, inkSoft);
         // 嘴：封面主色的一横，位置在脸下部 20% 处
         block(canvas, cx - w * 0.16f, cy + h * 0.20f, w * 0.32f, u * 0.22f, coverColor);
         // 面具绑带：脸框左右各伸出一根 0.20u 宽的深色竖条
-        block(canvas, cx - w / 2f - u * 0.18f, cy - h * 0.10f, u * 0.20f, u * 0.5f, INK_SOFT);
-        block(canvas, cx + w / 2f - u * 0.02f, cy - h * 0.10f, u * 0.20f, u * 0.5f, INK_SOFT);
-    }
-
-    /** 金色（金币/钱袋专用）。写成方法而不是直接用常量，是为了和历史上的调用点保持兼容 */
-    private int GOLD() {
-        return Color.parseColor("#E9B44C");
+        block(canvas, cx - w / 2f - u * 0.18f, cy - h * 0.10f, u * 0.20f, u * 0.5f, inkSoft);
+        block(canvas, cx + w / 2f - u * 0.02f, cy - h * 0.10f, u * 0.20f, u * 0.5f, inkSoft);
     }
 
     /**

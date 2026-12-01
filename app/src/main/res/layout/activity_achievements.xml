@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    成就墙布局（AchievementActivity 使用）：28 枚勋章的网格墙。
+
+    结构（从上到下）：
+      ① 顶部返回行：左「← 返回」、中间标题「成就墙 X/28」、右侧不再放东西；
+      ② 一行灰色说明（收集玩法 + 隐藏成就提示）；
+      ③ 一条像素进度条（已解锁比例，浅色=金色/纸色，深色=薄荷/近黑轨道）；
+      ④ ll_grid：空的竖排容器，由 AchievementActivity 按 3 列手排
+         （每行 3 个 weight=1 的格子，格子 = MedalView + 名称 + 进度）；
+      ⑤ ll_legend：稀有度图例（青铜/白银/黄金/隐藏），也用 FlowLayout 自动折行。
+
+    为什么网格不写死在 XML 里：28 个成就的图标、名称、进度、隐藏状态全部来自
+    assets/data/achievements.json（由 AchievementEngine 读取），写死布局既难维护
+    又会在数据变化时对不上。这里只留容器，格子由 Java 按数据现拼。
+
+    大字号：文字用 sp 交给 BaseActivity 的 fontScale 放大；容纳文字的容器尺寸
+    （返回按钮内边距、格子内边距、勋章边长、进度条高度）由 Java 用
+    SettingsStore.scaleBox 放大，保证「超大」档下不挤不裁。
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sv_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/paper"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/ll_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- 顶部：返回 + 标题「成就墙 X/28」 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.example.antifraud.ui.PTextView
+                android:id="@+id/btn_back"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="4dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="10dp"
+                android:text="← 返回"
+                android:textColor="@color/ink_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="成就墙"
+                android:textColor="@color/ink"
+                android:textSize="18sp" />
+
+        </LinearLayout>
+
+        <!-- 一行说明：收集玩法 + 隐藏成就规则（不剧透具体条件） -->
+        <TextView
+            android:id="@+id/tv_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="完成剧本、探索功能即可解锁；隐藏成就解锁前不揭晓。"
+            android:textColor="@color/ink_hint"
+            android:textSize="9sp" />
+
+        <!-- 像素进度条：轨道 10dp 高，填充部分由 Java 按已解锁比例加两个 weight=1 的子 View -->
+        <LinearLayout
+            android:id="@+id/ll_progress"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="10dp"
+            android:background="@color/progress_track"
+            android:orientation="horizontal" />
+
+        <!-- 3 列网格的容器：每一行由 AchievementActivity 代码拼好 add 进来 -->
+        <LinearLayout
+            android:id="@+id/ll_grid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical" />
+
+        <!-- 稀有度图例：FlowLayout 自动折行，超大字号下也不会挤成一行 -->
+        <com.example.antifraud.ui.FlowLayout
+            android:id="@+id/ll_legend"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" />
+
+    </LinearLayout>
+</ScrollView>

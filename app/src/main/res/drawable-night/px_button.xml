@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    千禧 millennium 键帽 · 主操作键（hot 暖橙面 + 7dp 键厚 + 2dp 黑边 + 左上 bevel 高光）。
+    只在 values-night 生效（res/drawable-night/ 与 res/drawable/ 同名覆盖）：
+    浅色模式继续用原来的平面描边按钮，视觉零变化。
+    圆角 = 0；立体感全部来自实色描边/厚度/高光，无 blur、无半透明。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 选中 = 薄荷绿键（4dp 面 + 1dp 键厚；选中后"按下去"的状态） -->
+    <item android:state_selected="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/mil_on_side"/>
+                    <stroke android:width="2dp" android:color="@color/mil_line"/>
+                </shape>
+            </item>
+            <item android:left="2dp" android:right="2dp" android:top="4dp" android:bottom="3dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_on"/></shape>
+            </item>
+        </layer-list>
+    </item>
+    <!-- 按下 = 键面下沉 2dp，键厚只剩 1dp（translateY(2px) 的静态近似） -->
+    <item android:state_pressed="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/mil_hot_side"/>
+                    <stroke android:width="2dp" android:color="@color/mil_line"/>
+                </shape>
+            </item>
+            <item android:left="2dp" android:right="2dp" android:top="4dp" android:bottom="3dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_hot"/></shape>
+            </item>
+        </layer-list>
+    </item>
+    <!-- 默认键：hot 面 + 7dp 键厚 + 左上 2dp 高光 -->
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/mil_hot_side"/>
+                    <stroke android:width="2dp" android:color="@color/mil_line"/>
+                </shape>
+            </item>
+            <item android:left="2dp" android:right="2dp" android:top="2dp" android:bottom="7dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_hot"/></shape>
+            </item>
+            <item android:height="2dp" android:gravity="top" android:left="4dp" android:right="4dp" android:top="4dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_hot_hi"/></shape>
+            </item>
+            <item android:width="2dp" android:gravity="left" android:left="4dp" android:top="6dp" android:bottom="9dp">
+                <shape android:shape="rectangle"><solid android:color="@color/mil_hot_hi"/></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

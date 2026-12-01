@@ -12,7 +12,7 @@
     只用标准库。另外需要本机 git 凭据管理器里存过 GitHub token。
 
 前置条件：
-    dist/antifraud-v6.1-debug.apk 已经用 gradle assembleDebug 打好。
+    dist/antifraud-v6.2-debug.apk 已经用 gradle assembleDebug 打好。
     如果换版本号，要同时改 APK / TAG 两个常量，以及下面 body 里的文案和附件名。
 """
 import json
@@ -28,12 +28,12 @@ import urllib.request
 # UPLOADS : 上传附件的专用域名（和 API 不是同一个，必须分开）
 # APK     : 本地待上传的安装包路径
 # TAG     : release 对应的 tag 名（会自动创建）
-ROOT = r"C:\Users\Lecoo\Desktop\antifraud-script"  # 本地仓库根目录
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根目录（本文件在 tools/ 下）
 REPO = "font555/antifraud-script"  # 目标仓库
 API = "https://api.github.com"  # REST API 根地址
 UPLOADS = "https://uploads.github.com"  # 附件上传专用域名
-APK = os.path.join(ROOT, "dist", "antifraud-v6.1-debug.apk")  # 待上传的 APK
-TAG = "v6.1"  # release 的 tag 名
+APK = os.path.join(ROOT, "dist", "antifraud-v6.2-debug.apk")  # 待上传的 APK
+TAG = "v6.2"  # release 的 tag 名
 
 
 def token():
@@ -130,7 +130,7 @@ body = """## 反诈剧本杀 v4.3
 - APK 约 2.9 MB
 
 ### 安装
-下载下方 `antifraud-v6.1-debug.apk`，安卓手机允许"安装未知来源应用"后安装即可。
+下载下方 `antifraud-v6.2-debug.apk`，安卓手机允许"安装未知来源应用"后安装即可。
 
 > 教学演示作品，案例据公开报道改编，人物已匿名、平台名已虚构，与任何机构无隶属关系。
 """
@@ -142,7 +142,7 @@ rel = call("POST", f"{API}/repos/{REPO}/releases", {  # 创建 release（tag 不
 # draft=False 表示立即可见（不存草稿），prerelease=False 表示不是预发布版。
 # tag_name 指定的 tag 如果不存在，GitHub 会在最新提交上自动创建。
     "tag_name": TAG,
-    "name": "反诈剧本杀 v6.1",
+    "name": "反诈剧本杀 v6.2",
     "body": body,
     "draft": False,
     "prerelease": False,
@@ -156,7 +156,7 @@ data = open(APK, "rb").read()  # 整个文件读进内存（几 MB，可接受�
 asset = call("POST",
 # 附件上传走 uploads.github.com，URL 里的 name 参数决定下载时显示的文件名。
 # 这里直接读成 bytes 走 raw 分支，Content-Type 会自动变成 octet-stream。
-             f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name=antifraud-v6.1-debug.apk",
+             f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name=antifraud-v6.2-debug.apk",
              raw=data)
 print("asset:", asset["browser_download_url"])
 print("RELEASE_URL:", rel["html_url"])
